@@ -1,0 +1,3859 @@
+--==================================================
+-- SHARED SCRIPT STATE
+--==================================================
+-- Top-level feature state is stored in a private environment table, keeping
+-- the main chunk from accumulating hundreds of active local registers.
+-- Keep new top-level state/functions as environment assignments (no `local`)
+-- and use short-lived `do ... end` scopes for temporary top-level locals.
+local State = setmetatable({}, { __index = getfenv() })
+setfenv(1, State)
+
+
+Players = game:GetService("Players")
+Workspace = game:GetService("Workspace")
+TweenService = game:GetService("TweenService")
+UserInputService = game:GetService("UserInputService")
+
+LocalPlayer = Players.LocalPlayer
+PlayerGui = LocalPlayer:WaitForChild("PlayerGui")
+
+--==================================================
+-- SYNCWARE COMPATIBILITY + LOADING GATE
+--==================================================
+
+SUPPORTED_GAME_ID = 10765739841
+OWNER_USER_ID = 1637051623
+
+loadingGui = Instance.new("ScreenGui")
+loadingGui.Name = "SyncwareLoading"
+loadingGui.ResetOnSpawn = false
+loadingGui.IgnoreGuiInset = true
+loadingGui.DisplayOrder = 999999
+loadingGui.Parent = PlayerGui
+
+loadingCard = Instance.new("Frame")
+loadingCard.AnchorPoint = Vector2.new(0.5, 0.5)
+loadingCard.Position = UDim2.fromScale(0.5, 0.5)
+loadingCard.Size = UDim2.fromOffset(330, 150)
+loadingCard.BackgroundColor3 = Color3.fromRGB(20, 16, 29)
+loadingCard.BorderSizePixel = 0
+loadingCard.Parent = loadingGui
+Instance.new("UICorner", loadingCard).CornerRadius = UDim.new(0, 16)
+
+loadingStroke = Instance.new("UIStroke")
+loadingStroke.Color = Color3.fromRGB(142, 94, 235)
+loadingStroke.Transparency = 0.2
+loadingStroke.Thickness = 1.5
+loadingStroke.Parent = loadingCard
+
+loadingTitle = Instance.new("TextLabel")
+loadingTitle.BackgroundTransparency = 1
+loadingTitle.Position = UDim2.fromOffset(18, 12)
+loadingTitle.Size = UDim2.new(1, -36, 0, 32)
+loadingTitle.Font = Enum.Font.GothamBold
+loadingTitle.Text = "SYNCWARE V2"
+loadingTitle.TextColor3 = Color3.fromRGB(245, 240, 255)
+loadingTitle.TextSize = 22
+loadingTitle.TextXAlignment = Enum.TextXAlignment.Left
+loadingTitle.Parent = loadingCard
+
+loadingText = Instance.new("TextLabel")
+loadingText.BackgroundTransparency = 1
+loadingText.Position = UDim2.fromOffset(18, 48)
+loadingText.Size = UDim2.new(1, -36, 0, 22)
+loadingText.Font = Enum.Font.Gotham
+loadingText.Text = "Checking game compatibility..."
+loadingText.TextColor3 = Color3.fromRGB(190, 178, 210)
+loadingText.TextSize = 12
+loadingText.TextXAlignment = Enum.TextXAlignment.Left
+loadingText.Parent = loadingCard
+
+loadingTrack = Instance.new("Frame")
+loadingTrack.Position = UDim2.fromOffset(18, 91)
+loadingTrack.Size = UDim2.new(1, -36, 0, 8)
+loadingTrack.BackgroundColor3 = Color3.fromRGB(48, 39, 61)
+loadingTrack.BorderSizePixel = 0
+loadingTrack.Parent = loadingCard
+Instance.new("UICorner", loadingTrack).CornerRadius = UDim.new(1, 0)
+
+loadingFill = Instance.new("Frame")
+loadingFill.Size = UDim2.fromScale(0, 1)
+loadingFill.BackgroundColor3 = Color3.fromRGB(164, 112, 255)
+loadingFill.BorderSizePixel = 0
+loadingFill.Parent = loadingTrack
+Instance.new("UICorner", loadingFill).CornerRadius = UDim.new(1, 0)
+
+loadingCredit = Instance.new("TextLabel")
+loadingCredit.BackgroundTransparency = 1
+loadingCredit.Position = UDim2.fromOffset(18, 112)
+loadingCredit.Size = UDim2.new(1, -36, 0, 20)
+loadingCredit.Font = Enum.Font.Gotham
+loadingCredit.Text = "Made by Yifan"
+loadingCredit.TextColor3 = Color3.fromRGB(135, 123, 155)
+loadingCredit.TextSize = 10
+loadingCredit.TextXAlignment = Enum.TextXAlignment.Left
+loadingCredit.Parent = loadingCard
+
+if game.GameId ~= SUPPORTED_GAME_ID then
+    loadingText.Text = "Loaded Unsuccessful  •  Game Not Supported"
+    loadingText.TextColor3 = Color3.fromRGB(255, 105, 115)
+    loadingFill.Size = UDim2.fromScale(1, 1)
+    task.wait(2)
+    loadingGui:Destroy()
+    return
+end
+
+avatarImage = Instance.new("ImageLabel")
+avatarImage.BackgroundTransparency = 1
+avatarImage.Size = UDim2.fromOffset(38, 38)
+avatarImage.Position = UDim2.new(1, -56, 0, 10)
+avatarImage.Parent = loadingCard
+Instance.new("UICorner", avatarImage).CornerRadius = UDim.new(1, 0)
+
+task.spawn(function()
+    local ok, thumbnail = pcall(function()
+        return Players:GetUserThumbnailAsync(
+            LocalPlayer.UserId,
+            Enum.ThumbnailType.HeadShot,
+            Enum.ThumbnailSize.Size100x100
+        )
+    end)
+    if ok then avatarImage.Image = thumbnail end
+end)
+
+for i = 1, 24 do
+    loadingText.Text = "Loading" .. string.rep(".", (i - 1) % 4)
+    loadingFill.Size = UDim2.fromScale(i / 24, 1)
+    task.wait(0.075)
+end
+
+isOwner = LocalPlayer.UserId == OWNER_USER_ID
+displayName = LocalPlayer.Name == "xSaIvation" and "Yifan" or LocalPlayer.Name
+isFirstUse = true
+pcall(function()
+    if getgenv then
+        local env = getgenv()
+        isFirstUse = env.__SYNCWARE_V2_FIRST_USE ~= false
+        env.__SYNCWARE_V2_FIRST_USE = false
+    end
+end)
+loadingText.Text = "Loaded Syncware V2 Successfully!"
+loadingText.TextColor3 = Color3.fromRGB(190, 255, 205)
+task.wait(0.45)
+loadingText.Text = (isFirstUse and "Welcome, " or "Welcome Back, ") .. displayName .. "!"
+task.wait(0.45)
+loadingText.Text = isOwner and "You're ranked as Creator/Owner!" or "You're ranked as Users!"
+task.wait(0.55)
+loadingGui:Destroy()
+
+
+--==================================================
+-- CONFIGURATION
+--==================================================
+
+MAP_NAMES = {
+    "map_1",
+    "map_2_80",
+    "map_2imp_3phase_layout"
+}
+
+COLORS = {
+    BloodBags = Color3.fromRGB(255, 55, 55),
+    Ammo = Color3.fromRGB(55, 145, 255),
+    Breakers = Color3.fromRGB(255, 210, 31),
+    Hatches = Color3.fromRGB(180, 100, 255),
+    Medkits = Color3.fromRGB(50, 255, 100),
+
+    StandCamera = Color3.fromRGB(77, 155, 255),
+    StandDetector = Color3.fromRGB(255, 211, 78),
+    StandSyringe = Color3.fromRGB(181, 140, 255),
+
+    VaultCameras = Color3.fromRGB(0, 220, 203),
+    VaultDefibrillators = Color3.fromRGB(184, 243, 74),
+    VaultTrackers = Color3.fromRGB(255, 79, 200),
+}
+
+-- PLAYER ESP COLORS
+
+SuitColors = {
+    [1] = Color3.fromRGB(2, 1, 245),
+    [2] = Color3.fromRGB(111, 239, 252),
+    [3] = Color3.fromRGB(95, 207, 61),
+    [4] = Color3.fromRGB(241, 157, 207),
+    [5] = Color3.fromRGB(234, 51, 37),
+    [6] = Color3.fromRGB(235, 239, 80),
+    [7] = Color3.fromRGB(117, 42, 161),
+    [8] = Color3.fromRGB(236, 235, 240)
+}
+
+BlackoutColor = Color3.fromRGB(127, 127, 127)
+
+FillTransparency = 0.8
+OutlineTransparency = 0
+
+SOUND_ID = "rbxassetid://7383525713"
+
+--==================================================
+-- INDEPENDENT TOGGLES
+--==================================================
+
+enabled = {
+    BloodBags = false,
+    Ammo = false,
+    Breakers = false,
+    Hatches = false,
+    Medkits = false,
+
+    -- Player ESP starts ON
+    PlayerESP = true,
+
+    StandCamera = false,
+    StandDetector = false,
+    StandSyringe = false,
+
+    VaultCameras = false,
+    VaultDefibrillators = false,
+    VaultTrackers = false,
+
+    HatchNotifications = false,
+    BloodNotifications = true,
+
+    -- Board-only privacy controls.
+    StreamMode = false,
+    HideUsername = false
+}
+
+--==================================================
+-- CLEANUP OLD VERSION
+--==================================================
+
+for _, name in ipairs({
+    "SuitESP_UI",
+    "YifanItemESP",
+    "YifanBloodNotifications",
+    "YifanESPControlPanel",
+    "YifanESPNotifications"
+}) do
+    local old = PlayerGui:FindFirstChild(name)
+
+    if old then
+        old:Destroy()
+    end
+end
+
+oldHighlights = Workspace:FindFirstChild("YifanItemESP_Highlights")
+
+if oldHighlights then
+    oldHighlights:Destroy()
+end
+
+for _, object in ipairs(Workspace:GetDescendants()) do
+    if object:IsA("BillboardGui") and object.Name == "YifanBloodBagTimer" then
+        object:Destroy()
+    end
+end
+
+--==================================================
+-- MAIN UI
+--==================================================
+
+gui = Instance.new("ScreenGui")
+gui.Name = "YifanESPControlPanel"
+gui.ResetOnSpawn = false
+gui.IgnoreGuiInset = true
+gui.Parent = PlayerGui
+
+main = Instance.new("Frame")
+main.Name = "Main"
+main.Size = UDim2.fromOffset(250, 450)
+main.Position = UDim2.new(0.5, -125, 0.5, -225)
+main.BackgroundColor3 = Color3.fromRGB(23, 23, 29)
+main.BorderSizePixel = 0
+main.Active = true
+main.Parent = gui
+
+Instance.new("UICorner", main).CornerRadius = UDim.new(0, 10)
+
+title = Instance.new("TextLabel")
+title.Size = UDim2.new(1, -50, 0, 35)
+title.Position = UDim2.fromOffset(12, 5)
+title.BackgroundTransparency = 1
+title.Text = "Item ESP"
+title.TextColor3 = Color3.new(1, 1, 1)
+title.TextSize = 19
+title.Font = Enum.Font.GothamBold
+title.TextXAlignment = Enum.TextXAlignment.Left
+title.Parent = main
+
+subtitle = Instance.new("TextLabel")
+subtitle.Size = UDim2.new(1, -50, 0, 20)
+subtitle.Position = UDim2.fromOffset(12, 37)
+subtitle.BackgroundTransparency = 1
+subtitle.Text = "made by yifan"
+subtitle.TextColor3 = Color3.fromRGB(150, 150, 160)
+subtitle.TextSize = 11
+subtitle.Font = Enum.Font.Gotham
+subtitle.TextXAlignment = Enum.TextXAlignment.Left
+subtitle.Parent = main
+
+close = Instance.new("TextButton")
+close.Size = UDim2.fromOffset(30, 30)
+close.Position = UDim2.new(1, -38, 0, 8)
+close.BackgroundColor3 = Color3.fromRGB(45, 45, 55)
+close.Text = "×"
+close.TextColor3 = Color3.new(1, 1, 1)
+close.TextSize = 22
+close.Font = Enum.Font.GothamBold
+close.Parent = main
+
+Instance.new("UICorner", close).CornerRadius = UDim.new(0, 7)
+
+floating = Instance.new("TextButton")
+floating.Name = "ReopenButton"
+floating.Size = UDim2.fromOffset(48, 48)
+floating.Position = UDim2.new(0, 20, 0.5, -24)
+floating.BackgroundColor3 = Color3.fromRGB(35, 35, 45)
+floating.Text = "⬡"
+floating.TextColor3 = Color3.new(1, 1, 1)
+floating.TextSize = 27
+floating.Font = Enum.Font.GothamBold
+floating.Visible = false
+floating.Active = true
+floating.Parent = gui
+
+Instance.new("UICorner", floating).CornerRadius = UDim.new(0, 12)
+
+-- Soft hover transitions for the close and floating buttons.
+close.MouseEnter:Connect(function()
+    TweenService:Create(close, TweenInfo.new(0.16, Enum.EasingStyle.Quad), {
+        BackgroundColor3 = Color3.fromRGB(65, 65, 78)
+    }):Play()
+end)
+
+close.MouseLeave:Connect(function()
+    TweenService:Create(close, TweenInfo.new(0.16, Enum.EasingStyle.Quad), {
+        BackgroundColor3 = Color3.fromRGB(45, 45, 55)
+    }):Play()
+end)
+
+floating.MouseEnter:Connect(function()
+    TweenService:Create(floating, TweenInfo.new(0.16, Enum.EasingStyle.Quad), {
+        BackgroundColor3 = Color3.fromRGB(58, 58, 72)
+    }):Play()
+end)
+
+floating.MouseLeave:Connect(function()
+    TweenService:Create(floating, TweenInfo.new(0.16, Enum.EasingStyle.Quad), {
+        BackgroundColor3 = Color3.fromRGB(35, 35, 45)
+    }):Play()
+end)
+
+--==================================================
+-- PLAYER ESP SYSTEM
+--==================================================
+
+playerHighlights = {}
+playerConnections = {}
+playerSetupConnections = {}
+
+function getPlayerColor(character)
+
+    if character:GetAttribute("Blackout") == true then
+        return BlackoutColor
+    end
+
+    local colorNumber = character:FindFirstChild("ColorNumber")
+
+    if colorNumber and colorNumber:IsA("IntValue") then
+        return SuitColors[colorNumber.Value]
+            or Color3.fromRGB(255, 255, 255)
+    end
+
+    return Color3.fromRGB(255, 255, 255)
+end
+
+function updatePlayerHighlight(player)
+
+    local character = player.Character
+    local highlight = playerHighlights[player]
+
+    if not character or not highlight then
+        return
+    end
+
+    if not enabled.PlayerESP then
+        highlight.Enabled = false
+        return
+    end
+
+    local color = getPlayerColor(character)
+
+    highlight.FillColor = color
+    highlight.OutlineColor = color
+    highlight.Enabled = true
+end
+
+function removePlayerHighlight(player)
+
+    if playerHighlights[player] then
+        playerHighlights[player]:Destroy()
+        playerHighlights[player] = nil
+    end
+
+    if playerConnections[player] then
+
+        for _, connection in ipairs(playerConnections[player]) do
+            connection:Disconnect()
+        end
+
+        playerConnections[player] = nil
+    end
+end
+
+function setupPlayerCharacter(player, character)
+
+    if player == LocalPlayer then
+        return
+    end
+
+    removePlayerHighlight(player)
+
+    if not enabled.PlayerESP then
+        return
+    end
+
+    local highlight = Instance.new("Highlight")
+    highlight.Name = "SuitColorESP"
+    highlight.Adornee = character
+    highlight.FillTransparency = FillTransparency
+    highlight.OutlineTransparency = OutlineTransparency
+    highlight.Parent = character
+
+    playerHighlights[player] = highlight
+    playerConnections[player] = {}
+
+    local function track(connection)
+        table.insert(playerConnections[player], connection)
+    end
+
+    local function watchColorNumber(child)
+
+        if child.Name == "ColorNumber"
+            and child:IsA("IntValue") then
+
+            track(child.Changed:Connect(function()
+                updatePlayerHighlight(player)
+            end))
+
+            updatePlayerHighlight(player)
+        end
+    end
+
+    local colorNumber = character:FindFirstChild("ColorNumber")
+
+    if colorNumber then
+        watchColorNumber(colorNumber)
+    end
+
+    track(character.ChildAdded:Connect(watchColorNumber))
+
+    track(character:GetAttributeChangedSignal("Blackout"):Connect(function()
+        updatePlayerHighlight(player)
+    end))
+
+    updatePlayerHighlight(player)
+end
+
+function setupPlayer(player)
+
+    if player == LocalPlayer then
+        return
+    end
+
+    if playerSetupConnections[player] then
+
+        for _, connection in ipairs(playerSetupConnections[player]) do
+            connection:Disconnect()
+        end
+    end
+
+    playerSetupConnections[player] = {
+
+        player.CharacterAdded:Connect(function(character)
+            setupPlayerCharacter(player, character)
+        end),
+
+        player.CharacterRemoving:Connect(function()
+            removePlayerHighlight(player)
+        end)
+    }
+
+    if player.Character then
+        setupPlayerCharacter(player, player.Character)
+    end
+end
+
+for _, player in ipairs(Players:GetPlayers()) do
+    setupPlayer(player)
+end
+
+Players.PlayerAdded:Connect(setupPlayer)
+
+Players.PlayerRemoving:Connect(function(player)
+
+    removePlayerHighlight(player)
+
+    if playerSetupConnections[player] then
+
+        for _, connection in ipairs(playerSetupConnections[player]) do
+            connection:Disconnect()
+        end
+
+        playerSetupConnections[player] = nil
+    end
+end)
+
+function togglePlayerESP()
+
+    enabled.PlayerESP = not enabled.PlayerESP
+
+    if enabled.PlayerESP then
+
+        for _, player in ipairs(Players:GetPlayers()) do
+
+            if player ~= LocalPlayer and player.Character then
+                setupPlayerCharacter(player, player.Character)
+            end
+        end
+
+    else
+
+        for _, highlight in pairs(playerHighlights) do
+            highlight.Enabled = false
+        end
+    end
+end
+
+--==================================================
+-- ITEM HIGHLIGHT SYSTEM
+--==================================================
+
+highlightFolder = Instance.new("Folder")
+highlightFolder.Name = "YifanItemESP_Highlights"
+highlightFolder.Parent = Workspace
+
+highlights = {}
+hatchLabels = {}
+bloodBagTimers = {}
+
+function removeHighlight(object)
+
+    local highlight = highlights[object]
+
+    if highlight then
+        highlight:Destroy()
+        highlights[object] = nil
+    end
+end
+
+function clearCategory(category)
+
+    for object, highlight in pairs(highlights) do
+
+        if highlight.Name == "Yifan_" .. category then
+            highlight:Destroy()
+            highlights[object] = nil
+        end
+    end
+
+    if category == "Hatches" then
+        for hatch, billboard in pairs(hatchLabels) do
+            billboard:Destroy()
+            hatchLabels[hatch] = nil
+        end
+    end
+end
+
+function addHighlight(object, category)
+
+    if not enabled[category] then return end
+    if not object or not object.Parent then return end
+
+    if not (
+        object:IsA("Model")
+        or object:IsA("BasePart")
+    ) then
+        return
+    end
+
+    if highlights[object] then
+        if highlights[object].Name == "Yifan_" .. category then return end
+        highlights[object]:Destroy()
+        highlights[object] = nil
+    end
+
+    local highlight = Instance.new("Highlight")
+    highlight.Name = "Yifan_" .. category
+    highlight.Adornee = object
+    highlight.FillTransparency = 1
+    highlight.OutlineTransparency = 0
+    highlight.OutlineColor = COLORS[category]
+    highlight.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+    highlight.Parent = highlightFolder
+
+    highlights[object] = highlight
+
+    object.AncestryChanged:Connect(function()
+
+        if not object:IsDescendantOf(Workspace) then
+            removeHighlight(object)
+        end
+    end)
+end
+
+--==================================================
+-- MAP DETECTION
+--==================================================
+
+mapBounds = {}
+
+function getMapBounds(map)
+
+    local minX, minY, minZ = math.huge, math.huge, math.huge
+    local maxX, maxY, maxZ = -math.huge, -math.huge, -math.huge
+
+    local found = false
+
+    for _, part in ipairs(map:GetDescendants()) do
+
+        if part:IsA("BasePart") then
+
+            found = true
+
+            local half = part.Size / 2
+
+            for x = -1, 1, 2 do
+                for y = -1, 1, 2 do
+                    for z = -1, 1, 2 do
+
+                        local point = part.CFrame:PointToWorldSpace(
+                            Vector3.new(
+                                half.X * x,
+                                half.Y * y,
+                                half.Z * z
+                            )
+                        )
+
+                        minX = math.min(minX, point.X)
+                        minY = math.min(minY, point.Y)
+                        minZ = math.min(minZ, point.Z)
+
+                        maxX = math.max(maxX, point.X)
+                        maxY = math.max(maxY, point.Y)
+                        maxZ = math.max(maxZ, point.Z)
+                    end
+                end
+            end
+        end
+    end
+
+    if not found then return nil end
+
+    return {
+        min = Vector3.new(minX - 10, minY - 10, minZ - 10),
+        max = Vector3.new(maxX + 10, maxY + 10, maxZ + 10)
+    }
+end
+
+function refreshMapBounds()
+
+    -- Map geometry is effectively static during a round. Cache each map's
+    -- bounds once, and only calculate bounds again if a new map instance loads.
+    local currentMaps = {}
+
+    for _, name in ipairs(MAP_NAMES) do
+        local map = Workspace:FindFirstChild(name)
+
+        if map then
+            currentMaps[map] = true
+
+            if mapBounds[map] == nil then
+                -- false is a cached "no geometry yet" result, avoiding a
+                -- costly repeated scan if a map is still loading.
+                mapBounds[map] = getMapBounds(map) or false
+            end
+        end
+    end
+
+    -- Drop references to maps that have been removed or replaced.
+    for cachedMap in pairs(mapBounds) do
+        if not currentMaps[cachedMap] then
+            mapBounds[cachedMap] = nil
+        end
+    end
+end
+
+function insideBounds(position, bounds)
+
+    if not bounds then return false end
+
+    return position.X >= bounds.min.X
+        and position.X <= bounds.max.X
+        and position.Y >= bounds.min.Y
+        and position.Y <= bounds.max.Y
+        and position.Z >= bounds.min.Z
+        and position.Z <= bounds.max.Z
+end
+
+function getActiveMap()
+
+    local counts = {}
+
+    for map in pairs(mapBounds) do
+        counts[map] = 0
+    end
+
+    for _, player in ipairs(Players:GetPlayers()) do
+
+        local character = player.Character
+        local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+        local root = character and character:FindFirstChild("HumanoidRootPart")
+
+        if humanoid and root and humanoid.Health > 0 then
+
+            for map, bounds in pairs(mapBounds) do
+
+                if insideBounds(root.Position, bounds) then
+                    counts[map] = counts[map] + 1
+                    break
+                end
+            end
+        end
+    end
+
+    local bestMap
+    local highest = 0
+
+    for map, count in pairs(counts) do
+
+        if count > highest then
+            highest = count
+            bestMap = map
+        end
+    end
+
+    return bestMap
+end
+
+--==================================================
+-- BLOOD BAG NOTIFICATIONS
+--==================================================
+
+notificationGui = Instance.new("ScreenGui")
+notificationGui.Name = "YifanESPNotifications"
+notificationGui.ResetOnSpawn = false
+notificationGui.Parent = PlayerGui
+
+notifications = {}
+trackedBags = {}
+reportedBags = {}
+
+function getObjectPosition(object)
+
+    if object:IsA("Model") then
+        return object:GetPivot().Position
+
+    elseif object:IsA("BasePart") then
+        return object.Position
+    end
+
+    return nil
+end
+
+function getNearestPlayer(position)
+
+    local nearest
+    local nearestDistance = math.huge
+
+    for _, player in ipairs(Players:GetPlayers()) do
+
+        local character = player.Character
+        local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+        local root = character and character:FindFirstChild("HumanoidRootPart")
+
+        if humanoid and root and humanoid.Health > 0 then
+
+            local distance = (root.Position - position).Magnitude
+
+            if distance < nearestDistance then
+                nearest = player
+                nearestDistance = distance
+            end
+        end
+    end
+
+    return nearest, nearestDistance
+end
+
+function repositionNotifications()
+
+    for index, frame in ipairs(notifications) do
+
+        if frame.Parent then
+
+            TweenService:Create(
+                frame,
+                TweenInfo.new(0.25, Enum.EasingStyle.Quint),
+                {
+                    Position = UDim2.new(
+                        1, -300,
+                        0, 35 + ((index - 1) * 92)
+                    )
+                }
+            ):Play()
+        end
+    end
+end
+
+PLAYER_COLOR_INFO = {
+    [1] = {name = "Blue", hex = "#0201F5"},
+    [2] = {name = "Cyan", hex = "#6FEFFC"},
+    [3] = {name = "Green", hex = "#5FCF3D"},
+    [4] = {name = "Pink", hex = "#F19DCF"},
+    [5] = {name = "Red", hex = "#EA3325"},
+    [6] = {name = "Yellow", hex = "#EBEF50"},
+    [7] = {name = "Purple", hex = "#752AA1"},
+    [8] = {name = "White", hex = "#ECEBF0"}
+}
+
+function getPlayerColorInfo(player)
+
+    local character = player and player.Character
+
+    if not character then
+        return {name = "Unknown", hex = "#B0B0B0"}
+    end
+
+    if character:GetAttribute("Blackout") == true then
+        return {name = "Gray", hex = "#7F7F7F"}
+    end
+
+    local colorNumber = character:FindFirstChild("ColorNumber")
+
+    if colorNumber and colorNumber:IsA("IntValue") then
+        return PLAYER_COLOR_INFO[colorNumber.Value]
+            or {name = "Unknown", hex = "#B0B0B0"}
+    end
+
+    return {name = "Unknown", hex = "#B0B0B0"}
+end
+
+function escapeRichText(value)
+    value = tostring(value)
+    value = string.gsub(value, "&", "&amp;")
+    value = string.gsub(value, "<", "&lt;")
+    value = string.gsub(value, ">", "&gt;")
+    return value
+end
+
+function notify(player)
+
+    if enabled.BloodNotifications == false then return end
+
+    local playerName = player and player.Name or "Unknown player"
+    local colorInfo = getPlayerColorInfo(player)
+
+    local frame = Instance.new("Frame")
+    frame.Name = "BloodBagNotification"
+    frame.Size = UDim2.fromOffset(280, 82)
+    frame.Position = UDim2.new(1, 20, 0, 35)
+    frame.BackgroundColor3 = Color3.fromRGB(25, 25, 33)
+    frame.BorderSizePixel = 0
+    frame.Parent = notificationGui
+
+    Instance.new("UICorner", frame).CornerRadius = UDim.new(0, 10)
+
+    local stroke = Instance.new("UIStroke")
+    stroke.Color = COLORS.BloodBags
+    stroke.Thickness = 1.5
+    stroke.Parent = frame
+
+    local heading = Instance.new("TextLabel")
+    heading.Size = UDim2.new(1, -20, 0, 28)
+    heading.Position = UDim2.fromOffset(12, 7)
+    heading.BackgroundTransparency = 1
+    heading.Text = "BLOOD BAG COLLECTED"
+    heading.TextColor3 = COLORS.BloodBags
+    heading.Font = Enum.Font.GothamBold
+    heading.TextSize = 13
+    heading.TextXAlignment = Enum.TextXAlignment.Left
+    heading.Parent = frame
+
+    local detail = Instance.new("TextLabel")
+    detail.Size = UDim2.new(1, -20, 0, 28)
+    detail.Position = UDim2.fromOffset(12, 38)
+    detail.BackgroundTransparency = 1
+    detail.RichText = true
+    detail.Text = "Likely Infected: " .. escapeRichText(playerName)
+        .. " • <font color=\"" .. colorInfo.hex .. "\">"
+        .. colorInfo.name .. "</font>"
+    detail.TextColor3 = Color3.new(1, 1, 1)
+    detail.Font = Enum.Font.Gotham
+    detail.TextSize = 12
+    detail.TextXAlignment = Enum.TextXAlignment.Left
+    detail.Parent = frame
+
+    table.insert(notifications, frame)
+
+    local sound = Instance.new("Sound")
+    sound.SoundId = SOUND_ID
+    sound.Volume = 0.7
+    sound.Parent = frame
+    sound:Play()
+
+    sound.Ended:Connect(function()
+        sound:Destroy()
+    end)
+
+    repositionNotifications()
+
+    task.delay(5, function()
+
+        if not frame.Parent then return end
+
+        local tween = TweenService:Create(
+            frame,
+            TweenInfo.new(
+                0.4,
+                Enum.EasingStyle.Quint,
+                Enum.EasingDirection.In
+            ),
+            {
+                Position = UDim2.new(
+                    1, 20,
+                    0, frame.Position.Y.Offset
+                )
+            }
+        )
+
+        tween:Play()
+        tween.Completed:Wait()
+
+        frame:Destroy()
+
+        for index, item in ipairs(notifications) do
+
+            if item == frame then
+                table.remove(notifications, index)
+                break
+            end
+        end
+
+        repositionNotifications()
+    end)
+end
+
+--==================================================
+-- SUSPECTED INFECTED DETECTION
+--==================================================
+
+-- Counts are tracked for the current round. A player becomes a provisional
+-- suspect after 2 collections and is locked after 3.
+bloodBagCollectionCounts = {}
+suspectSlots = {}
+originalNameColors = {}
+playerBoardGui = nil
+playerBoardConnections = {}
+playerBoardListConnection = nil
+
+SUSPECT_NAME_COLORS = {
+    [1] = Color3.fromRGB(255, 221, 75), -- first detected drink: yellow
+    [2] = Color3.fromRGB(255, 151, 55), -- second: orange
+    [3] = Color3.fromRGB(255, 55, 55)   -- third and later: red
+}
+MAX_SUSPECTS = 2
+
+function getPlayerBoardNameLabel(player)
+    if not playerBoardGui or not playerBoardGui.Parent then
+        return nil
+    end
+
+    local list = playerBoardGui:FindFirstChild("List")
+    if not list then return nil end
+
+    local row = list:FindFirstChild("Row_" .. tostring(player.UserId))
+    if not row then return nil end
+
+    local words = row:FindFirstChild("Words")
+    if not words then return nil end
+
+    local nameLabel = words:FindFirstChild("Name")
+    if nameLabel and nameLabel:IsA("TextLabel") then
+        return nameLabel
+    end
+
+    return nil
+end
+
+-- Board aliases are local display-only labels; Roblox account names and
+-- UserIds are never changed. Each player receives a unique session alias.
+boardAliases = {}
+boardAliasOwners = {}
+originalBoardNames = {}
+boardNameLabelConnections = {}
+
+function getBoardAlias(player)
+    local userId = player.UserId
+    if boardAliases[userId] then
+        return boardAliases[userId]
+    end
+
+    local alphabet = "abcdefghijklmnopqrstuvwxyz0123456789"
+    local alias
+    repeat
+        local characters = {}
+        for index = 1, 11 do
+            local characterIndex = math.random(1, #alphabet)
+            characters[index] = string.sub(alphabet, characterIndex, characterIndex)
+        end
+        alias = table.concat(characters)
+    until not boardAliasOwners[alias]
+
+    boardAliases[userId] = alias
+    boardAliasOwners[alias] = userId
+    return alias
+end
+
+function shouldHideBoardName(player)
+    return enabled.StreamMode == true
+        or (player == LocalPlayer and enabled.HideUsername == true)
+end
+
+function applyPlayerBoardName(player)
+    local nameLabel = getPlayerBoardNameLabel(player)
+    if not nameLabel then return end
+
+    if not boardNameLabelConnections[nameLabel] then
+        boardNameLabelConnections[nameLabel] = nameLabel:GetPropertyChangedSignal("Text"):Connect(function()
+            if not nameLabel.Parent then return end
+            if shouldHideBoardName(player) then
+                local alias = getBoardAlias(player)
+                if nameLabel.Text ~= alias then
+                    -- The game may refresh the row's real name; remember the
+                    -- latest value before immediately applying the alias.
+                    originalBoardNames[nameLabel] = nameLabel.Text
+                    nameLabel.Text = alias
+                end
+            end
+        end)
+        table.insert(playerBoardConnections, boardNameLabelConnections[nameLabel])
+    end
+
+    if shouldHideBoardName(player) then
+        if originalBoardNames[nameLabel] == nil then
+            originalBoardNames[nameLabel] = nameLabel.Text
+        end
+        local alias = getBoardAlias(player)
+        if nameLabel.Text ~= alias then
+            nameLabel.Text = alias
+        end
+    elseif originalBoardNames[nameLabel] ~= nil then
+        nameLabel.Text = originalBoardNames[nameLabel]
+        originalBoardNames[nameLabel] = nil
+    end
+end
+
+function refreshPlayerBoardNames()
+    if not playerBoardGui or not playerBoardGui.Parent then return end
+    for _, player in ipairs(Players:GetPlayers()) do
+        applyPlayerBoardName(player)
+    end
+end
+
+function restorePlayerBoardName(player)
+    local nameLabel = getPlayerBoardNameLabel(player)
+    if not nameLabel then return end
+    local connection = boardNameLabelConnections[nameLabel]
+    if connection then
+        connection:Disconnect()
+        boardNameLabelConnections[nameLabel] = nil
+    end
+    if originalBoardNames[nameLabel] ~= nil then
+        nameLabel.Text = originalBoardNames[nameLabel]
+        originalBoardNames[nameLabel] = nil
+    end
+end
+
+function restoreAllPlayerBoardNames()
+    for nameLabel, originalName in pairs(originalBoardNames) do
+        if nameLabel and nameLabel.Parent then
+            nameLabel.Text = originalName
+        end
+    end
+    table.clear(originalBoardNames)
+end
+
+function restorePlayerNameColor(player)
+    local nameLabel = getPlayerBoardNameLabel(player)
+    if not nameLabel then return end
+
+    local originalColor = originalNameColors[nameLabel]
+    if originalColor ~= nil then
+        nameLabel.TextColor3 = originalColor
+        originalNameColors[nameLabel] = nil
+    end
+end
+
+function restoreSuspectNameColors()
+    for label, originalColor in pairs(originalNameColors) do
+        if label and label.Parent then
+            label.TextColor3 = originalColor
+        end
+    end
+
+    table.clear(originalNameColors)
+end
+
+function applySuspectNameColor(player)
+    local nameLabel = getPlayerBoardNameLabel(player)
+    if not nameLabel then return end
+
+    if originalNameColors[nameLabel] == nil then
+        originalNameColors[nameLabel] = nameLabel.TextColor3
+    end
+
+    -- Only Words.Name is changed. Words.Color is never touched.
+    local count = bloodBagCollectionCounts[player] or 1
+    nameLabel.TextColor3 = SUSPECT_NAME_COLORS[math.min(count, 3)]
+end
+
+function findSuspectSlot(player)
+    for index, slot in ipairs(suspectSlots) do
+        if slot.player == player then
+            return index, slot
+        end
+    end
+
+    return nil, nil
+end
+
+suspectRefreshQueued = false
+
+function refreshSuspectBoard()
+    if suspectRefreshQueued then
+        return
+    end
+
+    suspectRefreshQueued = true
+
+    task.defer(function()
+        suspectRefreshQueued = false
+
+        refreshPlayerBoardNames()
+        for _, slot in ipairs(suspectSlots) do
+            applySuspectNameColor(slot.player)
+        end
+    end)
+end
+
+function clearSuspectTracking()
+    restoreSuspectNameColors()
+    table.clear(bloodBagCollectionCounts)
+    table.clear(suspectSlots)
+end
+
+-- The local HUD identifies intermission by its exact label text. Clear once
+-- when the countdown reaches 0:05 (about 60 seconds into a ~1:05 break).
+intermissionCycleActive = false
+intermissionCleared = false
+function parseCountdown(text)
+    if type(text) ~= "string" then return nil end
+    local minutes, seconds = string.match(text, "^(%d+):(%d%d)$")
+    if not minutes then return nil end
+    return tonumber(minutes) * 60 + tonumber(seconds)
+end
+
+task.spawn(function()
+    while PlayerGui.Parent do
+        local hud = PlayerGui:FindFirstChild("MatchAutoStartHUD")
+        local holder = hud and hud:FindFirstChild("Holder")
+        local label = holder and holder:FindFirstChild("Label")
+        local value = holder and holder:FindFirstChild("Value")
+        local isIntermission = label and label:IsA("TextLabel")
+            and label.Text == "MATCH STARTS IN"
+        if isIntermission then
+            local remaining = value and value:IsA("TextLabel") and parseCountdown(value.Text)
+            if not intermissionCycleActive then
+                intermissionCycleActive = true
+                intermissionCleared = false
+            end
+            if remaining and remaining <= 5 and not intermissionCleared then
+                clearSuspectTracking()
+                intermissionCleared = true
+            end
+        else
+            intermissionCycleActive = false
+            intermissionCleared = false
+        end
+        task.wait(0.35)
+    end
+end)
+
+function addOrUpdateSuspect(player, locked)
+    if not player then return end
+
+    local existingIndex, existingSlot = findSuspectSlot(player)
+
+    if existingSlot then
+        if locked then
+            existingSlot.locked = true
+        end
+
+        refreshSuspectBoard()
+        return
+    end
+
+    -- Prefer an empty slot.
+    if #suspectSlots < MAX_SUSPECTS then
+        table.insert(suspectSlots, {
+            player = player,
+            locked = locked == true,
+            addedAt = os.clock()
+        })
+
+        refreshSuspectBoard()
+        return
+    end
+
+    -- A new suspect may replace the oldest provisional suspect.
+    -- Locked suspects are never replaced.
+    local replaceIndex
+    local oldestTime = math.huge
+
+    for index, slot in ipairs(suspectSlots) do
+        if not slot.locked and slot.addedAt < oldestTime then
+            oldestTime = slot.addedAt
+            replaceIndex = index
+        end
+    end
+
+    if replaceIndex then
+        local replacedPlayer = suspectSlots[replaceIndex].player
+        restorePlayerNameColor(replacedPlayer)
+
+        suspectSlots[replaceIndex] = {
+            player = player,
+            locked = locked == true,
+            addedAt = os.clock()
+        }
+
+        refreshSuspectBoard()
+    end
+end
+
+function recordBloodBagCollection(player)
+    if not player then return end
+
+    local count = (bloodBagCollectionCounts[player] or 0) + 1
+    bloodBagCollectionCounts[player] = count
+
+    if count == 1 then
+        addOrUpdateSuspect(player, false)
+    elseif count == 2 then
+        addOrUpdateSuspect(player, false)
+    elseif count >= 3 then
+        -- Lock an existing suspect, or add as locked if a slot is available.
+        addOrUpdateSuspect(player, true)
+    end
+end
+
+function disconnectPlayerBoardConnections()
+    -- Disconnect text listeners before restoring originals so they cannot
+    -- immediately anonymize the restored labels again.
+    for _, connection in ipairs(playerBoardConnections) do
+        connection:Disconnect()
+    end
+
+    table.clear(playerBoardConnections)
+    table.clear(boardNameLabelConnections)
+    restoreAllPlayerBoardNames()
+
+    if playerBoardListConnection then
+        playerBoardListConnection:Disconnect()
+        playerBoardListConnection = nil
+    end
+end
+
+function attachPlayerBoard(board)
+    if not board or not board:IsA("ScreenGui") then return end
+    if playerBoardGui == board then
+        refreshSuspectBoard()
+        return
+    end
+
+    -- Replacing an existing board marks a new board lifecycle / round.
+    -- If the script starts before the board exists, preserve any counts
+    -- collected while waiting for its first appearance.
+    local replacingBoard = playerBoardGui ~= nil
+    disconnectPlayerBoardConnections()
+
+    -- A replacement board can be part of the Phase 1 -> Phase 2 blackout.
+    -- Preserve records here; the delayed absence check below handles round cleanup.
+
+    playerBoardGui = board
+
+    -- A single board-wide listener covers new rows and recreated Words.Name
+    -- labels. refreshSuspectBoard is debounced, so bursts coalesce into one pass.
+    table.insert(playerBoardConnections, board.DescendantAdded:Connect(function()
+        task.defer(refreshSuspectBoard)
+    end))
+
+    task.defer(refreshSuspectBoard)
+end
+
+existingPlayerBoard = PlayerGui:FindFirstChild("MatchPlayerList")
+if existingPlayerBoard then
+    attachPlayerBoard(existingPlayerBoard)
+end
+
+PlayerGui.ChildAdded:Connect(function(child)
+    if child.Name == "MatchPlayerList" then
+        attachPlayerBoard(child)
+    end
+end)
+
+PlayerGui.ChildRemoved:Connect(function(child)
+    if child == playerBoardGui then
+        disconnectPlayerBoardConnections()
+        playerBoardGui = nil
+        -- Preserve suspect records across temporary phase/board transitions.
+        -- Round-end clearing must use a confirmed game round-state signal.
+    end
+end)
+
+Players.PlayerRemoving:Connect(function(player)
+    restorePlayerBoardName(player)
+    bloodBagCollectionCounts[player] = nil
+
+    local index = findSuspectSlot(player)
+    if index then
+        restorePlayerNameColor(player)
+        table.remove(suspectSlots, index)
+        refreshSuspectBoard()
+    end
+end)
+
+
+--==================================================
+-- BLOOD BAG STAND TIMER LABELS
+--==================================================
+
+function formatDrankTime(elapsed)
+    elapsed = math.max(0, math.floor(elapsed))
+
+    if elapsed < 60 then
+        return tostring(elapsed) .. "s"
+    end
+
+    return tostring(math.floor(elapsed / 60)) .. "m"
+end
+
+
+function showBloodBagTimer(stand, playerName)
+
+    if not stand or not stand:IsDescendantOf(Workspace) then
+        return
+    end
+
+    local adornee = stand.PrimaryPart
+        or stand:FindFirstChildWhichIsA("BasePart", true)
+
+    if not adornee then return end
+
+    local oldLabel = bloodBagTimers[stand]
+
+    if oldLabel then
+        oldLabel:Destroy()
+        bloodBagTimers[stand] = nil
+    end
+
+    -- Calculate the center of the entire stand model.
+    local boxCFrame = stand:GetBoundingBox()
+    local centerOffset = boxCFrame.Position - adornee.Position
+
+    local billboard = Instance.new("BillboardGui")
+    billboard.Name = "YifanBloodBagTimer"
+    billboard.Adornee = adornee
+    billboard.Size = UDim2.fromOffset(260, 32)
+    billboard.StudsOffsetWorldSpace = centerOffset
+    billboard.AlwaysOnTop = false
+    billboard.MaxDistance = 35
+    billboard.LightInfluence = 0
+    billboard.Parent = stand
+
+    local label = Instance.new("TextLabel")
+    label.Name = "TimerText"
+    label.Size = UDim2.fromScale(1, 1)
+    label.BackgroundTransparency = 1
+    label.BorderSizePixel = 0
+    label.Font = Enum.Font.GothamBold
+    label.TextSize = 16
+    label.TextColor3 = Color3.new(1, 1, 1)
+    label.TextStrokeColor3 = Color3.new(0, 0, 0)
+    label.TextStrokeTransparency = 0.15
+    label.TextXAlignment = Enum.TextXAlignment.Center
+    label.TextYAlignment = Enum.TextYAlignment.Center
+    label.Text = playerName .. " drank 0s ago"
+    label.Parent = billboard
+
+    bloodBagTimers[stand] = billboard
+
+    -- Remove timer when the blood bag returns in a new round.
+    local respawnConnection
+
+    respawnConnection = stand.ChildAdded:Connect(function(child)
+
+        if child.Name == "blood_bag_together"
+            and child:IsA("Model") then
+
+            respawnConnection:Disconnect()
+            respawnConnection = nil
+
+            if bloodBagTimers[stand] == billboard then
+                bloodBagTimers[stand] = nil
+            end
+
+            billboard:Destroy()
+        end
+    end)
+
+    local startedAt = os.clock()
+
+    task.spawn(function()
+
+        while billboard.Parent
+            and stand:IsDescendantOf(Workspace) do
+
+            local elapsed = os.clock() - startedAt
+
+            label.Text = playerName .. " drank "
+                .. formatDrankTime(elapsed) .. " ago"
+
+            task.wait(1)
+        end
+
+        if respawnConnection then
+            respawnConnection:Disconnect()
+            respawnConnection = nil
+        end
+
+        if bloodBagTimers[stand] == billboard then
+            bloodBagTimers[stand] = nil
+        end
+
+        if billboard.Parent then
+            billboard:Destroy()
+        end
+    end)
+end
+
+
+--==================================================
+-- BLOOD BAG TRACKING
+--==================================================
+
+function trackBloodBag(object)
+
+    if not object:IsA("Model") then return end
+    if object.Name ~= "blood_bag_together" then return end
+    if trackedBags[object] then return end
+    if not object:IsDescendantOf(Workspace) then return end
+
+    local position = getObjectPosition(object)
+
+    -- blood_bag_together is a direct child of blood_bag_stand.
+    -- Highlight the whole stand, but keep tracking the bag model so
+    -- its removal can also remove the stand highlight.
+    local stand = object.Parent
+    if not stand or not stand:IsA("Model") or stand.Name ~= "blood_bag_stand" then
+        warn("[Item ESP] Could not find blood_bag_stand for:", object:GetFullName())
+        return
+    end
+
+    if position then
+        trackedBags[object] = {
+            position = position,
+            stand = stand
+        }
+        print("[Item ESP] Tracking blood bag stand:", stand:GetFullName())
+    end
+end
+
+for _, object in ipairs(Workspace:GetDescendants()) do
+    trackBloodBag(object)
+end
+
+-- Blood-bag additions are handled by the shared live-discovery listener below.\n\n-- Detect mass removals caused by phase transitions.
+pendingBagRemovals = {}
+batchCheckScheduled = false
+
+BLOOD_BAG_BATCH_THRESHOLD = 5
+BLOOD_BAG_BATCH_WINDOW = 1
+
+Workspace.DescendantRemoving:Connect(function(object)
+
+    local bagInfo = trackedBags[object]
+
+    if not bagInfo
+        or reportedBags[object]
+        or pendingBagRemovals[object] then
+        return
+    end
+
+    task.defer(function()
+
+        if object:IsDescendantOf(Workspace) then
+            return
+        end
+
+        if reportedBags[object]
+            or pendingBagRemovals[object] then
+            return
+        end
+
+        pendingBagRemovals[object] = bagInfo
+
+        if batchCheckScheduled then
+            return
+        end
+
+        batchCheckScheduled = true
+
+        task.delay(BLOOD_BAG_BATCH_WINDOW, function()
+
+            local removedBags = {}
+
+            for bag, info in pairs(pendingBagRemovals) do
+                if not bag:IsDescendantOf(Workspace) then
+                    table.insert(removedBags, {
+                        object = bag,
+                        info = info
+                    })
+                end
+
+                pendingBagRemovals[bag] = nil
+            end
+
+            batchCheckScheduled = false
+
+            local isPhaseReset =
+                #removedBags >= BLOOD_BAG_BATCH_THRESHOLD
+
+            for _, entry in ipairs(removedBags) do
+
+                local bag = entry.object
+                local info = entry.info
+     
+stand = info.stand
+
+                trackedBags[bag] = nil
+                reportedBags[bag] = true
+
+                if stand then
+                    removeHighlight(stand)
+                end
+
+                if isPhaseReset then
+                    -- Clear any old timer for this stand.
+                    if stand and bloodBagTimers[stand] then
+                        bloodBagTimers[stand]:Destroy()
+                        bloodBagTimers[stand] = nil
+                    end
+                else
+                    -- Individual collection: normal behavior.
+                    local player = getNearestPlayer(info.position)
+                    local playerName = player and player.Name or "Someone"
+
+                    -- Count this collection for suspected-infected detection.
+                    recordBloodBagCollection(player)
+
+                    showBloodBagTimer(stand, playerName)
+                    notify(player)
+                end
+
+                task.delay(10, function()
+                    reportedBags[bag] = nil
+                end)
+            end
+
+            if isPhaseReset then
+                print("[Item ESP] Phase reset detected; blood bag notifications suppressed.")
+            end
+        end)
+    end)
+end)
+
+
+--==================================================
+-- LIVE HATCH DETECTION
+
+hatchFolderConnections = {}
+watchedHatchFolders = {}
+
+-- Places a readable label above each hatch model (including newly spawned hatches).
+function addHatchLabel(object)
+
+    if not object or not object.Parent then return end
+
+    local hatch = object
+    if not object:IsA("Model") then
+        hatch = object:FindFirstAncestorOfClass("Model") or object
+    end
+
+    if hatchLabels[hatch] then return end
+
+    local adornee
+    if hatch:IsA("Model") then
+        adornee = hatch.PrimaryPart
+
+        if not adornee then
+            local rootPart = hatch:FindFirstChild("Root", true)
+            if rootPart and rootPart:IsA("BasePart") then
+                adornee = rootPart
+            end
+        end
+
+        if not adornee then
+            adornee = hatch:FindFirstChildWhichIsA("BasePart", true)
+        end
+    elseif hatch:IsA("BasePart") then
+        adornee = hatch
+    end
+
+    if not adornee or not adornee:IsA("BasePart") then return end
+
+    local billboard = Instance.new("BillboardGui")
+    billboard.Name = "YifanHatchLabel"
+    billboard.Adornee = adornee
+    billboard.AlwaysOnTop = true
+    billboard.Size = UDim2.fromOffset(100, 30)
+    billboard.StudsOffset = Vector3.new(0, 3.5, 0)
+    billboard.MaxDistance = 0
+
+    local label = Instance.new("TextLabel")
+    label.Name = "Label"
+    label.BackgroundColor3 = Color3.fromRGB(25, 18, 40)
+    label.BackgroundTransparency = 0.2
+    label.BorderSizePixel = 0
+    label.Size = UDim2.fromScale(1, 1)
+    label.Font = Enum.Font.GothamBold
+    label.Text = "HATCH"
+    label.TextColor3 = Color3.fromRGB(220, 195, 255)
+    label.TextSize = 15
+    label.TextStrokeColor3 = Color3.fromRGB(35, 20, 55)
+    label.TextStrokeTransparency = 0.25
+    label.Parent = billboard
+
+    local corner = Instance.new("UICorner")
+    corner.CornerRadius = UDim.new(0, 6)
+    corner.Parent = label
+
+    billboard.Parent = adornee
+    hatchLabels[hatch] = billboard
+
+    hatch.AncestryChanged:Connect(function()
+        if not hatch:IsDescendantOf(Workspace) then
+            if hatchLabels[hatch] then
+                hatchLabels[hatch]:Destroy()
+                hatchLabels[hatch] = nil
+            end
+        end
+    end)
+end
+
+function highlightHatch(object)
+
+    if not enabled.Hatches then return end
+
+    if object:IsA("Model") then
+
+        addHighlight(object, "Hatches")
+        addHatchLabel(object)
+        return
+    end
+
+    if object:IsA("BasePart") then
+
+        local containingModel = object:FindFirstAncestorOfClass("Model")
+
+        if containingModel then
+            addHighlight(containingModel, "Hatches")
+            addHatchLabel(containingModel)
+        else
+            addHighlight(object, "Hatches")
+            addHatchLabel(object)
+        end
+    end
+end
+
+function processHatchObject(object)
+
+    highlightHatch(object)
+
+    for _, descendant in ipairs(object:GetDescendants()) do
+        highlightHatch(descendant)
+    end
+end
+
+function watchHatchFolder(folder)
+
+    if watchedHatchFolders[folder] then return end
+
+    watchedHatchFolders[folder] = true
+
+    for _, object in ipairs(folder:GetChildren()) do
+        processHatchObject(object)
+    end
+
+    hatchFolderConnections[folder] = folder.ChildAdded:Connect(function(object)
+
+        if enabled.Hatches then
+            processHatchObject(object)
+        end
+    end)
+
+    local descendantConnection = folder.DescendantAdded:Connect(function(object)
+
+        if enabled.Hatches then
+            highlightHatch(object)
+        end
+    end)
+
+    folder.Destroying:Connect(function()
+
+        if hatchFolderConnections[folder] then
+            hatchFolderConnections[folder]:Disconnect()
+            hatchFolderConnections[folder] = nil
+        end
+
+        descendantConnection:Disconnect()
+        watchedHatchFolders[folder] = nil
+    end)
+end
+
+
+function findHatchFolders()
+
+    -- Only watch actual spawned hatch models.
+    -- Never scan HatchSpots or possible spawn locations.
+
+    local escapeFolder = Workspace:FindFirstChild("EscapeHatches")
+
+    if escapeFolder then
+        watchHatchFolder(escapeFolder)
+    end
+end
+
+--==================================================
+-- ITEM SCANNING
+--==================================================
+
+function scanMedkits(map)
+
+    if not enabled.Medkits or not map then return end
+
+    local pickups = map:FindFirstChild("Pickups")
+    if not pickups then return end
+
+    local medkitFolder = pickups:FindFirstChild("Medkits")
+    if not medkitFolder then return end
+
+    -- Medkit models are direct children of this folder.
+    for _, medkit in ipairs(medkitFolder:GetChildren()) do
+
+        if medkit:IsA("Model") then
+            addHighlight(medkit, "Medkits")
+        end
+    end
+end
+
+function scanAllMedkits()
+
+    if not enabled.Medkits then return end
+
+    for _, mapName in ipairs(MAP_NAMES) do
+
+        local map = Workspace:FindFirstChild(mapName)
+
+        if map then
+            scanMedkits(map)
+        end
+    end
+end
+
+function scanMap(map)
+
+    if not map then return end
+
+    for _, object in ipairs(map:GetDescendants()) do
+
+        if object:IsA("Model") then
+
+            if object.Name == "blood_bag_together" then
+
+                trackBloodBag(object)
+
+                if enabled.BloodBags then
+                    local stand = object.Parent
+                    if stand and stand:IsA("Model") and stand.Name == "blood_bag_stand" then
+                        addHighlight(stand, "BloodBags")
+                    end
+                end
+
+            elseif object.Name == "bullets_box" then
+
+                if enabled.Ammo then
+                    addHighlight(object, "Ammo")
+                end
+            end
+        end
+
+        if enabled.Breakers and object.Name == "ElectricalPanels" then
+
+            for _, item in ipairs(object:GetDescendants()) do
+
+                if item:IsA("Model") then
+                    addHighlight(item, "Breakers")
+                end
+            end
+        end
+    end
+end
+
+
+--==================================================
+-- DRAGGING
+--==================================================
+
+function makeDraggable(object, handle)
+
+    local dragging = false
+    local dragStart
+    local startPosition
+
+    handle.InputBegan:Connect(function(input)
+
+        if input.UserInputType == Enum.UserInputType.MouseButton1
+            or input.UserInputType == Enum.UserInputType.Touch then
+
+            dragging = true
+            dragStart = input.Position
+            startPosition = object.Position
+        end
+    end)
+
+    UserInputService.InputEnded:Connect(function(input)
+
+        if input.UserInputType == Enum.UserInputType.MouseButton1
+            or input.UserInputType == Enum.UserInputType.Touch then
+
+            dragging = false
+        end
+    end)
+
+    UserInputService.InputChanged:Connect(function(input)
+
+        if dragging and (
+            input.UserInputType == Enum.UserInputType.MouseMovement
+            or input.UserInputType == Enum.UserInputType.Touch
+        ) then
+
+            local delta = input.Position - dragStart
+
+            object.Position = UDim2.new(
+                startPosition.X.Scale,
+                startPosition.X.Offset + delta.X,
+                startPosition.Y.Scale,
+                startPosition.Y.Offset + delta.Y
+            )
+        end
+    end)
+end
+
+makeDraggable(main, title)
+makeDraggable(floating, floating)
+
+--==================================================
+-- TOGGLES
+--==================================================
+
+toggleNames = {
+    {key = "BloodBags", label = "Blood Bags"},
+    {key = "Ammo", label = "Ammo"},
+    {key = "Breakers", label = "Breakers"},
+    {key = "Hatches", label = "Hatches"},
+    {key = "Medkits", label = "Medkits"},
+    {key = "PlayerESP", label = "Player ESP"}
+}
+
+
+toggleButtons = {}
+buttonColorTweens = {}
+
+function cancelButtonTween(key)
+    local oldTween = buttonColorTweens[key]
+
+    if oldTween then
+        oldTween:Cancel()
+        buttonColorTweens[key] = nil
+    end
+end
+
+function updateButton(key)
+    local button = toggleButtons[key]
+    if not button then return end
+
+    cancelButtonTween(key)
+
+    local label = key
+
+    for _, item in ipairs(toggleNames) do
+        if item.key == key then
+            label = item.label
+            break
+        end
+    end
+
+    local isOn = enabled[key]
+
+    button.Text = label .. (isOn and "    ON" or "    OFF")
+    button.BackgroundColor3 = isOn
+        and Color3.fromRGB(45, 105, 75)
+        or Color3.fromRGB(43, 43, 53)
+end
+
+for index, item in ipairs(toggleNames) do
+    local button = Instance.new("TextButton")
+    button.Name = item.key
+    button.Size = UDim2.new(1, -24, 0, 48)
+    button.Position = UDim2.fromOffset(12, 72 + ((index - 1) * 58))
+    button.BackgroundColor3 = Color3.fromRGB(43, 43, 53)
+    button.TextColor3 = Color3.new(1, 1, 1)
+    button.TextSize = 14
+    button.Font = Enum.Font.GothamMedium
+    button.TextXAlignment = Enum.TextXAlignment.Left
+    button.Parent = main
+
+    local padding = Instance.new("UIPadding")
+    padding.PaddingLeft = UDim.new(0, 13)
+    padding.Parent = button
+
+    Instance.new("UICorner", button).CornerRadius = UDim.new(0, 7)
+
+    toggleButtons[item.key] = button
+    updateButton(item.key)
+
+    button.MouseEnter:Connect(function()
+        cancelButtonTween(item.key)
+
+        local hoverColor = enabled[item.key]
+            and Color3.fromRGB(55, 122, 88)
+            or Color3.fromRGB(57, 57, 70)
+
+        local tween = TweenService:Create(
+            button,
+            TweenInfo.new(0.16, Enum.EasingStyle.Quad),
+            {BackgroundColor3 = hoverColor}
+        )
+
+        buttonColorTweens[item.key] = tween
+        tween:Play()
+    end)
+
+    button.MouseLeave:Connect(function()
+        updateButton(item.key)
+    end)
+
+    button.MouseButton1Click:Connect(function()
+        enabled[item.key] = not enabled[item.key]
+        updateButton(item.key)
+
+        if item.key == "PlayerESP" then
+            if enabled.PlayerESP then
+                for _, player in ipairs(Players:GetPlayers()) do
+                    if player ~= LocalPlayer and player.Character then
+                        setupPlayerCharacter(player, player.Character)
+                    end
+                end
+            else
+                for _, highlight in pairs(playerHighlights) do
+                    highlight.Enabled = false
+                end
+            end
+
+            return
+        end
+
+        if not enabled[item.key] then
+            clearCategory(item.key)
+        else
+            if item.key == "Hatches" then
+                findHatchFolders()
+
+                for folder in pairs(watchedHatchFolders) do
+                    for _, object in ipairs(folder:GetChildren()) do
+                        processHatchObject(object)
+                    end
+                end
+
+            elseif item.key == "Medkits" then
+                scanAllMedkits()
+            else
+                scanMap(getActiveMap())
+            end
+        end
+    end)
+end
+
+
+--==================================================
+-- PANEL VISIBILITY + ANIMATIONS
+--==================================================
+
+-- A subtle accent outline adds polish without changing the original theme.
+panelStroke = Instance.new("UIStroke")
+panelStroke.Color = Color3.fromRGB(125, 105, 255)
+panelStroke.Thickness = 1.2
+panelStroke.Transparency = 0.42
+panelStroke.Parent = main
+
+mainScale = Instance.new("UIScale")
+mainScale.Scale = 1
+mainScale.Parent = main
+
+floatingScale = Instance.new("UIScale")
+floatingScale.Scale = 1
+floatingScale.Parent = floating
+
+mainHomePosition = main.Position
+mainHomeRotation = main.Rotation
+isAnimating = false
+panelOpen = true
+transparencyDefaults = {}
+
+-- Remember each UI element's original alpha values so every opening
+-- animation restores the exact appearance it had before.
+function rememberTransparency(object)
+
+    if transparencyDefaults[object] then return end
+
+    local defaults = {}
+
+    if object:IsA("GuiObject") then
+        defaults.BackgroundTransparency = object.BackgroundTransparency
+    end
+
+    if object:IsA("TextLabel") or object:IsA("TextButton") or object:IsA("TextBox") then
+        defaults.TextTransparency = object.TextTransparency
+        defaults.TextStrokeTransparency = object.TextStrokeTransparency
+    end
+
+    if object:IsA("ImageLabel") or object:IsA("ImageButton") then
+        defaults.ImageTransparency = object.ImageTransparency
+    end
+
+    if object:IsA("UIStroke") then
+        defaults.Transparency = object.Transparency
+    end
+
+    transparencyDefaults[object] = defaults
+end
+
+rememberTransparency(main)
+for _, object in ipairs(main:GetDescendants()) do
+    rememberTransparency(object)
+end
+
+function tweenPanelTransparency(fadeOut, duration)
+
+    local info = TweenInfo.new(
+        duration,
+        Enum.EasingStyle.Quint,
+        fadeOut and Enum.EasingDirection.In or Enum.EasingDirection.Out
+    )
+
+    for object, defaults in pairs(transparencyDefaults) do
+
+        if object.Parent then
+
+            local goals = {}
+
+            for property, originalValue in pairs(defaults) do
+                goals[property] = fadeOut and 1 or originalValue
+            end
+
+            if next(goals) then
+                TweenService:Create(object, info, goals):Play()
+            end
+        end
+    end
+end
+
+function showFloatingButton()
+
+    floating.Visible = true
+    floatingScale.Scale = 0.45
+    floating.Rotation = -18
+    floating.BackgroundTransparency = 1
+    floating.TextTransparency = 1
+
+    TweenService:Create(
+        floatingScale,
+        TweenInfo.new(0.48, Enum.EasingStyle.Elastic, Enum.EasingDirection.Out),
+        {Scale = 1}
+    ):Play()
+
+    TweenService:Create(
+        floating,
+        TweenInfo.new(0.30, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
+        {BackgroundTransparency = 0, TextTransparency = 0, Rotation = 0}
+    ):Play()
+end
+
+function openPanel()
+
+    if isAnimating or panelOpen then return end
+    isAnimating = true
+    panelOpen = true
+
+    floating.Visible = false
+    main.Visible = true
+
+    -- Start smaller, slightly rotated, and offset so the panel has a
+    -- clearly visible "pop-in" rather than a barely noticeable fade.
+    main.Position = mainHomePosition + UDim2.fromOffset(0, 42)
+    main.Rotation = mainHomeRotation - 4
+    mainScale.Scale = 0.72
+    panelStroke.Thickness = 3
+    panelStroke.Transparency = 0.05
+    tweenPanelTransparency(false, 0.42)
+
+    local scaleTween = TweenService:Create(
+        mainScale,
+        TweenInfo.new(0.58, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
+        {Scale = 1}
+    )
+
+    local positionTween = TweenService:Create(
+        main,
+        TweenInfo.new(0.52, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
+        {Position = mainHomePosition, Rotation = mainHomeRotation}
+    )
+
+    local strokeTween = TweenService:Create(
+        panelStroke,
+        TweenInfo.new(0.55, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+        {Thickness = 1.2, Transparency = 0.42}
+    )
+
+    scaleTween:Play()
+    positionTween:Play()
+    strokeTween:Play()
+    positionTween.Completed:Wait()
+
+    isAnimating = false
+end
+
+function closePanel()
+
+    if isAnimating or not panelOpen then return end
+    isAnimating = true
+    panelOpen = false
+
+    tweenPanelTransparency(true, 0.30)
+
+    local scaleTween = TweenService:Create(
+        mainScale,
+        TweenInfo.new(0.32, Enum.EasingStyle.Back, Enum.EasingDirection.In),
+        {Scale = 0.72}
+    )
+
+    local positionTween = TweenService:Create(
+        main,
+        TweenInfo.new(0.30, Enum.EasingStyle.Quint, Enum.EasingDirection.In),
+        {Position = mainHomePosition + UDim2.fromOffset(0, 34), Rotation = mainHomeRotation + 4}
+    )
+
+    local strokeTween = TweenService:Create(
+        panelStroke,
+        TweenInfo.new(0.22, Enum.EasingStyle.Quad, Enum.EasingDirection.In),
+        {Thickness = 3, Transparency = 0.05}
+    )
+
+    scaleTween:Play()
+    positionTween:Play()
+    strokeTween:Play()
+    positionTween.Completed:Wait()
+
+    main.Visible = false
+    main.Position = mainHomePosition
+    main.Rotation = mainHomeRotation
+    mainScale.Scale = 1
+    panelStroke.Thickness = 1.2
+    panelStroke.Transparency = 0.42
+    showFloatingButton()
+
+    isAnimating = false
+end
+
+close.MouseButton1Click:Connect(closePanel)
+floating.MouseButton1Click:Connect(openPanel)
+
+--==================================================
+-- LIVE DISCOVERY AND UPDATES
+--==================================================
+
+refreshMapBounds()
+findHatchFolders()
+
+Workspace.DescendantAdded:Connect(function(object)
+
+    if object.Name == "HatchSpots"
+        or object.Name == "EscapeHatches" then
+
+        task.defer(findHatchFolders)
+    end
+
+    if object:IsA("Model")
+        and object.Name == "blood_bag_together" then
+
+        task.defer(function()
+            trackBloodBag(object)
+        end)
+    end
+
+    -- Ammo boxes may be assembled in stages. Watch both the model itself and
+    -- descendants added after the model entered Workspace, so no toggle reset is needed.
+    local ammoBox = (object:IsA("Model") and object.Name == "bullets_box")
+        and object or object:FindFirstAncestor("bullets_box")
+    if ammoBox and ammoBox:IsA("Model") and enabled.Ammo then
+        task.defer(function()
+            if ammoBox.Parent and ammoBox:IsDescendantOf(Workspace) then
+                addHighlight(ammoBox, "Ammo")
+            end
+        end)
+    end
+
+    -- Detect newly added Medkit models.
+    if object:IsA("Model")
+        and object.Parent
+        and object.Parent.Name == "Medkits"
+        and enabled.Medkits then
+
+        addHighlight(object, "Medkits")
+    end
+end)
+
+activeMap = nil
+lastMapCheck = 0
+lastScan = 0
+lastFolderCheck = 0
+
+task.spawn(function()
+
+    while gui.Parent do
+
+        local now = os.clock()
+
+        if now - lastMapCheck >= 3 then
+
+            lastMapCheck = now
+
+            refreshMapBounds()
+
+            local newMap = getActiveMap()
+
+            if newMap ~= activeMap then
+
+                activeMap = newMap
+
+                clearCategory("BloodBags")
+                clearCategory("Ammo")
+                clearCategory("Breakers")
+            end
+        end
+
+        if now - lastFolderCheck >= 3 then
+
+            lastFolderCheck = now
+            if enabled.Hatches then
+                findHatchFolders()
+            end
+        end
+
+        if now - lastScan >= 3 then
+
+            lastScan = now
+
+            -- Blood-bag notifications and suspect tracking are event-driven;
+            -- they do not require repeatedly walking every map descendant.
+            if activeMap and (enabled.BloodBags or enabled.Ammo or enabled.Breakers) then
+                scanMap(activeMap)
+            end
+
+            -- This function exits immediately unless Medkit ESP is enabled.
+            if enabled.Medkits then
+                scanAllMedkits()
+            end
+        end
+
+        task.wait(0.5)
+    end
+end)
+
+--==================================================
+-- SYNCWARE V2 REWORK LAYER
+-- Client-side only: no shared server database or remote moderation.
+--==================================================
+
+-- Stop any older panel instances from the original UI layer.
+if gui and gui.Parent then
+    gui:Destroy()
+end
+
+SPX_ACCENT = Color3.fromRGB(157, 105, 245)
+SPX_BG = Color3.fromRGB(17, 15, 24)
+SPX_PANEL = Color3.fromRGB(27, 23, 37)
+SPX_CARD = Color3.fromRGB(35, 29, 48)
+SPX_TEXT = Color3.fromRGB(244, 240, 250)
+SPX_MUTED = Color3.fromRGB(163, 151, 181)
+
+HttpService = game:GetService("HttpService")
+SETTINGS_FILE = "SyncwareV2_Settings.json"
+settingStore = {}
+
+-- Prefer executor file storage for persistence across full script restarts;
+-- retain getgenv as a session fallback when file APIs are unavailable.
+pcall(function()
+    if type(readfile) == "function" and type(isfile) == "function" and isfile(SETTINGS_FILE) then
+        local decoded = HttpService:JSONDecode(readfile(SETTINGS_FILE))
+        if type(decoded) == "table" then settingStore = decoded end
+    end
+end)
+pcall(function()
+    if type(getgenv) == "function" then
+        local env = getgenv()
+        env.__SYNCWARE_V2_SETTINGS = env.__SYNCWARE_V2_SETTINGS or {}
+        for key, value in pairs(env.__SYNCWARE_V2_SETTINGS) do
+            if settingStore[key] == nil then settingStore[key] = value end
+        end
+    end
+end)
+
+for key, value in pairs(settingStore) do
+    if enabled[key] ~= nil and type(value) == "boolean" then enabled[key] = value end
+end
+
+Lighting = game:GetService("Lighting")
+TeleportService = game:GetService("TeleportService")
+originalBrightness = Lighting.Brightness
+originalClockTime = Lighting.ClockTime
+originalExposureCompensation = Lighting.ExposureCompensation
+originalFogStart = Lighting.FogStart
+originalFogEnd = Lighting.FogEnd
+noFogEnabled = settingStore.NoFog == true
+fogAtmosphereOriginals = {}
+originalAtmosphere = Lighting:FindFirstChildOfClass("Atmosphere")
+originalAtmosphereValues = nil
+if originalAtmosphere then
+    originalAtmosphereValues = {
+        Density = originalAtmosphere.Density,
+        Haze = originalAtmosphere.Haze,
+        Glare = originalAtmosphere.Glare,
+        Offset = originalAtmosphere.Offset,
+    }
+    fogAtmosphereOriginals[originalAtmosphere] = table.clone(originalAtmosphereValues)
+end
+currentBrightness = type(settingStore.Brightness) == "number" and math.clamp(settingStore.Brightness, 0, 10) or originalBrightness
+currentClockTime = type(settingStore.ClockTime) == "number" and math.clamp(settingStore.ClockTime, 0, 24) or originalClockTime
+currentExposure = type(settingStore.Exposure) == "number" and math.clamp(settingStore.Exposure, -3, 3) or originalExposureCompensation
+currentDensity = type(settingStore.AtmosphereDensity) == "number" and math.clamp(settingStore.AtmosphereDensity, 0, 1) or (originalAtmosphere and originalAtmosphere.Density or 0.3)
+currentHaze = type(settingStore.AtmosphereHaze) == "number" and math.clamp(settingStore.AtmosphereHaze, 0, 10) or (originalAtmosphere and originalAtmosphere.Haze or 0)
+currentGlare = type(settingStore.AtmosphereGlare) == "number" and math.clamp(settingStore.AtmosphereGlare, 0, 10) or (originalAtmosphere and originalAtmosphere.Glare or 0)
+currentOffset = type(settingStore.AtmosphereOffset) == "number" and math.clamp(settingStore.AtmosphereOffset, 0, 1) or (originalAtmosphere and originalAtmosphere.Offset or 0)
+setBrightness, setClockTime, setExposure, setDensity, setHaze, setGlare, setOffset = nil
+applyingLighting = false
+createdAtmosphere = nil
+lightingConnections = {}
+
+function getOrCreateAtmosphere()
+    local atmosphere = Lighting:FindFirstChildOfClass("Atmosphere")
+    if not atmosphere then
+        atmosphere = Instance.new("Atmosphere")
+        atmosphere.Name = "SyncwareAtmosphere"
+        atmosphere.Parent = Lighting
+        createdAtmosphere = atmosphere
+    end
+    return atmosphere
+end
+
+function rememberAtmosphereOriginals(atmosphere)
+    if not atmosphere or fogAtmosphereOriginals[atmosphere] then return end
+    fogAtmosphereOriginals[atmosphere] = {
+        Density = atmosphere.Density,
+        Haze = atmosphere.Haze,
+        Glare = atmosphere.Glare,
+        Offset = atmosphere.Offset,
+    }
+end
+
+function applyNoFogSettings()
+    if applyingLighting then return end
+    applyingLighting = true
+    pcall(function()
+        Lighting.FogStart = 0
+        Lighting.FogEnd = 1000000
+        for _, child in ipairs(Lighting:GetChildren()) do
+            if child:IsA("Atmosphere") then
+                rememberAtmosphereOriginals(child)
+                child.Density = 0
+                child.Haze = 0
+                child.Glare = 0
+            end
+        end
+    end)
+    applyingLighting = false
+end
+
+function applyLightingSettings()
+    if applyingLighting then return end
+    applyingLighting = true
+    pcall(function()
+        Lighting.Brightness = currentBrightness
+        Lighting.ClockTime = currentClockTime
+        Lighting.ExposureCompensation = currentExposure
+        local atmosphere = getOrCreateAtmosphere()
+        rememberAtmosphereOriginals(atmosphere)
+        if noFogEnabled then
+            Lighting.FogStart = 0
+            Lighting.FogEnd = 1000000
+            atmosphere.Density = 0
+            atmosphere.Haze = 0
+            atmosphere.Glare = 0
+        else
+            atmosphere.Density = currentDensity
+            atmosphere.Haze = currentHaze
+            atmosphere.Glare = currentGlare
+            atmosphere.Offset = currentOffset
+        end
+    end)
+    applyingLighting = false
+end
+
+-- Apply only the property whose slider changed. This prevents one slider
+-- from re-writing every other lighting value while it is being adjusted.
+function applySingleLightingSetting(settingName)
+    if applyingLighting then return end
+    applyingLighting = true
+    pcall(function()
+        if settingName == "Brightness" then
+            Lighting.Brightness = currentBrightness
+        elseif settingName == "ClockTime" then
+            Lighting.ClockTime = currentClockTime
+        elseif settingName == "ExposureCompensation" then
+            Lighting.ExposureCompensation = currentExposure
+        else
+            local atmosphere = getOrCreateAtmosphere()
+            rememberAtmosphereOriginals(atmosphere)
+            if settingName == "Density" then
+                atmosphere.Density = noFogEnabled and 0 or currentDensity
+            elseif settingName == "Haze" then
+                atmosphere.Haze = noFogEnabled and 0 or currentHaze
+            elseif settingName == "Glare" then
+                atmosphere.Glare = noFogEnabled and 0 or currentGlare
+            elseif settingName == "Offset" and not noFogEnabled then
+                atmosphere.Offset = currentOffset
+            end
+        end
+    end)
+    applyingLighting = false
+end
+
+function restoreOriginalLighting()
+    applyingLighting = true
+    pcall(function()
+        Lighting.Brightness = originalBrightness
+        Lighting.ClockTime = originalClockTime
+        Lighting.ExposureCompensation = originalExposureCompensation
+        Lighting.FogStart = originalFogStart
+        Lighting.FogEnd = originalFogEnd
+        for atmosphere, values in pairs(fogAtmosphereOriginals) do
+            if atmosphere and atmosphere.Parent then
+                for property, value in pairs(values) do
+                    atmosphere[property] = value
+                end
+            end
+        end
+        if createdAtmosphere and createdAtmosphere.Parent and not originalAtmosphere then
+            createdAtmosphere:Destroy()
+        end
+    end)
+    applyingLighting = false
+end
+
+function saveSettings()
+    for key, value in pairs(enabled) do
+        if type(value) == "boolean" then settingStore[key] = value end
+    end
+    settingStore.Brightness = currentBrightness or settingStore.Brightness
+    settingStore.ClockTime = currentClockTime or settingStore.ClockTime
+    settingStore.Exposure = currentExposure or settingStore.Exposure
+    settingStore.AtmosphereDensity = currentDensity or settingStore.AtmosphereDensity
+    settingStore.AtmosphereHaze = currentHaze or settingStore.AtmosphereHaze
+    settingStore.AtmosphereGlare = currentGlare or settingStore.AtmosphereGlare
+    settingStore.AtmosphereOffset = currentOffset or settingStore.AtmosphereOffset
+    settingStore.NoFog = noFogEnabled == true
+    pcall(function()
+        if type(getgenv) == "function" then
+            getgenv().__SYNCWARE_V2_SETTINGS = settingStore
+        end
+    end)
+    local savedToFile = false
+    pcall(function()
+        if type(writefile) == "function" then
+            writefile(SETTINGS_FILE, HttpService:JSONEncode(settingStore))
+            savedToFile = true
+        end
+    end)
+    return savedToFile
+end
+
+spxGui = Instance.new("ScreenGui")
+spxGui.Name = "SyncwareV2"
+spxGui.Destroying:Connect(function()
+    restoreOriginalLighting()
+    for _, connection in ipairs(lightingConnections) do
+        pcall(function() connection:Disconnect() end)
+    end
+end)
+spxGui.ResetOnSpawn = false
+spxGui.IgnoreGuiInset = true
+spxGui.DisplayOrder = 1000
+spxGui.Parent = PlayerGui
+
+panel = Instance.new("Frame")
+panel.Name = "MainPanel"
+panel.Size = UDim2.fromOffset(690, 485)
+panel.Position = UDim2.new(0.5, -345, 0.5, -242)
+panel.BackgroundColor3 = SPX_BG
+panel.BackgroundTransparency = 0.08
+panel.BorderSizePixel = 0
+panel.Parent = spxGui
+panel.Active = true
+Instance.new("UICorner", panel).CornerRadius = UDim.new(0, 16)
+
+panelOutline = Instance.new("UIStroke")
+panelOutline.Color = SPX_ACCENT
+panelOutline.Transparency = 0.25
+panelOutline.Thickness = 1.4
+panelOutline.Parent = panel
+
+panelGradient = Instance.new("UIGradient")
+panelGradient.Color = ColorSequence.new({
+    ColorSequenceKeypoint.new(0, Color3.fromRGB(30, 23, 45)),
+    ColorSequenceKeypoint.new(1, Color3.fromRGB(15, 14, 22))
+})
+panelGradient.Rotation = 25
+panelGradient.Parent = panel
+
+sidebar = Instance.new("Frame")
+sidebar.Size = UDim2.new(0, 158, 1, -16)
+sidebar.Position = UDim2.fromOffset(8, 8)
+sidebar.BackgroundColor3 = Color3.fromRGB(23, 19, 32)
+sidebar.BackgroundTransparency = 0.12
+sidebar.BorderSizePixel = 0
+sidebar.Parent = panel
+Instance.new("UICorner", sidebar).CornerRadius = UDim.new(0, 12)
+
+brand = Instance.new("TextLabel")
+brand.BackgroundTransparency = 1
+brand.Position = UDim2.fromOffset(14, 13)
+brand.Size = UDim2.new(1, -28, 0, 34)
+brand.Font = Enum.Font.GothamBlack
+brand.Text = "SYNCWARE V2"
+brand.TextColor3 = SPX_TEXT
+brand.TextSize = 21
+brand.TextXAlignment = Enum.TextXAlignment.Left
+brand.Parent = sidebar
+
+brandSub = Instance.new("TextLabel")
+brandSub.BackgroundTransparency = 1
+brandSub.Position = UDim2.fromOffset(15, 43)
+brandSub.Size = UDim2.new(1, -30, 0, 18)
+brandSub.Font = Enum.Font.Gotham
+brandSub.Text = "SYNCWARE V2  •  Made by Yifan"
+brandSub.TextColor3 = SPX_MUTED
+brandSub.TextSize = 9
+brandSub.TextXAlignment = Enum.TextXAlignment.Left
+brandSub.Parent = sidebar
+
+navScroll = Instance.new("ScrollingFrame")
+navScroll.Name = "Navigation"
+navScroll.Position = UDim2.fromOffset(7, 72)
+navScroll.Size = UDim2.new(1, -14, 1, -82)
+navScroll.BackgroundTransparency = 1
+navScroll.BorderSizePixel = 0
+navScroll.ScrollBarThickness = 3
+navScroll.ScrollBarImageColor3 = SPX_ACCENT
+navScroll.CanvasSize = UDim2.new()
+navScroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
+navScroll.Parent = sidebar
+
+navLayout = Instance.new("UIListLayout")
+navLayout.Padding = UDim.new(0, 5)
+navLayout.SortOrder = Enum.SortOrder.LayoutOrder
+navLayout.Parent = navScroll
+
+content = Instance.new("Frame")
+content.Position = UDim2.fromOffset(178, 8)
+content.Size = UDim2.new(1, -186, 1, -16)
+content.BackgroundTransparency = 1
+content.Parent = panel
+
+topBar = Instance.new("Frame")
+topBar.Size = UDim2.new(1, 0, 0, 54)
+topBar.BackgroundColor3 = SPX_PANEL
+topBar.BackgroundTransparency = 0.12
+topBar.BorderSizePixel = 0
+topBar.Parent = content
+Instance.new("UICorner", topBar).CornerRadius = UDim.new(0, 11)
+
+pageTitle = Instance.new("TextLabel")
+pageTitle.BackgroundTransparency = 1
+pageTitle.Position = UDim2.fromOffset(16, 7)
+pageTitle.Size = UDim2.new(1, -105, 0, 24)
+pageTitle.Font = Enum.Font.GothamBold
+pageTitle.Text = "Overview"
+pageTitle.TextColor3 = SPX_TEXT
+pageTitle.TextSize = 17
+pageTitle.TextXAlignment = Enum.TextXAlignment.Left
+pageTitle.Parent = topBar
+
+pageSubtitle = Instance.new("TextLabel")
+pageSubtitle.BackgroundTransparency = 1
+pageSubtitle.Position = UDim2.fromOffset(17, 30)
+pageSubtitle.Size = UDim2.new(1, -110, 0, 16)
+pageSubtitle.Font = Enum.Font.Gotham
+pageSubtitle.Text = "Your session at a glance"
+pageSubtitle.TextColor3 = SPX_MUTED
+pageSubtitle.TextSize = 10
+pageSubtitle.TextXAlignment = Enum.TextXAlignment.Left
+pageSubtitle.Parent = topBar
+
+minimize = Instance.new("TextButton")
+minimize.Size = UDim2.fromOffset(30, 30)
+minimize.Position = UDim2.new(1, -72, 0, 12)
+minimize.BackgroundColor3 = SPX_CARD
+minimize.Text = "–"
+minimize.TextColor3 = SPX_TEXT
+minimize.Font = Enum.Font.GothamBold
+minimize.TextSize = 20
+minimize.Parent = topBar
+Instance.new("UICorner", minimize).CornerRadius = UDim.new(0, 8)
+
+unload = Instance.new("TextButton")
+unload.Size = UDim2.fromOffset(30, 30)
+unload.Position = UDim2.new(1, -36, 0, 12)
+unload.BackgroundColor3 = Color3.fromRGB(68, 35, 47)
+unload.Text = "×"
+unload.TextColor3 = SPX_TEXT
+unload.Font = Enum.Font.GothamBold
+unload.TextSize = 18
+unload.Parent = topBar
+Instance.new("UICorner", unload).CornerRadius = UDim.new(0, 8)
+
+floatingReopen = Instance.new("TextButton")
+floatingReopen.Size = UDim2.fromOffset(54, 54)
+floatingReopen.Position = UDim2.new(0, 18, 0.5, -27)
+floatingReopen.BackgroundColor3 = Color3.fromRGB(49, 34, 73)
+floatingReopen.Text = "S"
+floatingReopen.TextColor3 = SPX_TEXT
+floatingReopen.Font = Enum.Font.GothamBlack
+floatingReopen.TextSize = 24
+floatingReopen.Visible = false
+floatingReopen.Parent = spxGui
+Instance.new("UICorner", floatingReopen).CornerRadius = UDim.new(0, 16)
+floatingStroke = Instance.new("UIStroke")
+floatingStroke.Color = SPX_ACCENT
+floatingStroke.Thickness = 1.5
+floatingStroke.Parent = floatingReopen
+
+pageHolder = Instance.new("Frame")
+pageHolder.Position = UDim2.fromOffset(0, 64)
+pageHolder.Size = UDim2.new(1, 0, 1, -64)
+pageHolder.BackgroundTransparency = 1
+pageHolder.Parent = content
+
+pages = {}
+navButtons = {}
+activePage = nil
+
+tabInfo = {
+    {"Overview", "⌂", "Session overview and quick status"},
+    {"Players", "◎", "Player ESP and suspect detection"},
+    {"Items", "▣", "Pickups and map objects"},
+    {"World", "◇", "Map and world information"},
+    {"Stands", "✧", "Individual item stand ESP"},
+    {"Vaults", "⬡", "ItemVault and ClawVault ESP"},
+    {"Notifications", "◌", "Notification preferences"},
+    {"Appearance", "◐", "Customize the interface"},
+    {"Settings", "⚙", "Preferences and cleanup"},
+    {"Credits", "ⓘ", "About Syncware"}
+}
+if LocalPlayer.UserId == OWNER_USER_ID then
+    table.insert(tabInfo, 2, {"Admin", "♛", "Local owner diagnostics"})
+end
+
+function createPage(name)
+    local scroll = Instance.new("ScrollingFrame")
+    scroll.Name = name .. "Page"
+    scroll.Size = UDim2.fromScale(1, 1)
+    scroll.BackgroundTransparency = 1
+    scroll.BorderSizePixel = 0
+    scroll.ScrollBarThickness = 4
+    scroll.ScrollBarImageColor3 = SPX_ACCENT
+    scroll.CanvasSize = UDim2.new()
+    scroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
+    scroll.Visible = false
+    scroll.Parent = pageHolder
+
+    local layout = Instance.new("UIListLayout")
+    layout.Padding = UDim.new(0, 9)
+    layout.SortOrder = Enum.SortOrder.LayoutOrder
+    layout.Parent = scroll
+
+    local pad = Instance.new("UIPadding")
+    pad.PaddingTop = UDim.new(0, 3)
+    pad.PaddingBottom = UDim.new(0, 12)
+    pad.PaddingLeft = UDim.new(0, 2)
+    pad.PaddingRight = UDim.new(0, 5)
+    pad.Parent = scroll
+
+    pages[name] = scroll
+    return scroll
+end
+
+for _, info in ipairs(tabInfo) do
+    local name, glyph, description = info[1], info[2], info[3]
+    local button = Instance.new("TextButton")
+    button.Name = name .. "Nav"
+    button.Size = UDim2.new(1, -2, 0, 34)
+    button.BackgroundColor3 = SPX_CARD
+    button.BackgroundTransparency = 1
+    button.Text = glyph .. "   " .. name
+    button.TextColor3 = SPX_MUTED
+    button.TextSize = 11
+    button.Font = Enum.Font.GothamMedium
+    button.TextXAlignment = Enum.TextXAlignment.Left
+    button.Parent = navScroll
+    local p = Instance.new("UIPadding")
+    p.PaddingLeft = UDim.new(0, 10)
+    p.Parent = button
+    Instance.new("UICorner", button).CornerRadius = UDim.new(0, 8)
+    navButtons[name] = button
+    createPage(name)
+
+    button.MouseButton1Click:Connect(function()
+        if activePage then pages[activePage].Visible = false end
+        activePage = name
+        pages[name].Visible = true
+        pageTitle.Text = name
+        pageSubtitle.Text = description
+        for tabName, nav in pairs(navButtons) do
+            nav.BackgroundTransparency = tabName == name and 0 or 1
+            nav.BackgroundColor3 = tabName == name and Color3.fromRGB(57, 39, 82) or SPX_CARD
+            nav.TextColor3 = tabName == name and SPX_TEXT or SPX_MUTED
+        end
+    end)
+end
+
+function addSection(pageName, heading, description)
+    local page = pages[pageName]
+    local wrap = Instance.new("Frame")
+    wrap.Size = UDim2.new(1, -4, 0, description and 48 or 34)
+    wrap.BackgroundTransparency = 1
+    wrap.Parent = page
+    local h = Instance.new("TextLabel")
+    h.BackgroundTransparency = 1
+    h.Position = UDim2.fromOffset(7, 2)
+    h.Size = UDim2.new(1, -14, 0, 21)
+    h.Font = Enum.Font.GothamBold
+    h.Text = heading
+    h.TextColor3 = SPX_TEXT
+    h.TextSize = 13
+    h.TextXAlignment = Enum.TextXAlignment.Left
+    h.Parent = wrap
+    if description then
+        local d = Instance.new("TextLabel")
+        d.BackgroundTransparency = 1
+        d.Position = UDim2.fromOffset(7, 24)
+        d.Size = UDim2.new(1, -14, 0, 18)
+        d.Font = Enum.Font.Gotham
+        d.Text = description
+        d.TextColor3 = SPX_MUTED
+        d.TextSize = 9
+        d.TextXAlignment = Enum.TextXAlignment.Left
+        d.Parent = wrap
+    end
+end
+
+toggleControls = {}
+scanSpecialTargets = nil -- forward declaration for toggle callbacks
+function addToggle(pageName, key, label, description)
+    local card = Instance.new("Frame")
+    card.Size = UDim2.new(1, -4, 0, description and 57 or 45)
+    card.BackgroundColor3 = SPX_CARD
+    card.BackgroundTransparency = 0.08
+    card.BorderSizePixel = 0
+    card.Parent = pages[pageName]
+    Instance.new("UICorner", card).CornerRadius = UDim.new(0, 9)
+
+    local title = Instance.new("TextLabel")
+    title.BackgroundTransparency = 1
+    title.Position = UDim2.fromOffset(12, description and 7 or 0)
+    title.Size = UDim2.new(1, -95, 0, 22)
+    title.Font = Enum.Font.GothamMedium
+    title.Text = label
+    title.TextColor3 = SPX_TEXT
+    title.TextSize = 11
+    title.TextXAlignment = Enum.TextXAlignment.Left
+    title.Parent = card
+
+    if description then
+        local desc = Instance.new("TextLabel")
+        desc.BackgroundTransparency = 1
+        desc.Position = UDim2.fromOffset(12, 29)
+        desc.Size = UDim2.new(1, -100, 0, 17)
+        desc.Font = Enum.Font.Gotham
+        desc.Text = description
+        desc.TextColor3 = SPX_MUTED
+        desc.TextSize = 9
+        desc.TextXAlignment = Enum.TextXAlignment.Left
+        desc.Parent = card
+    end
+
+    local button = Instance.new("TextButton")
+    button.Size = UDim2.fromOffset(62, 27)
+    button.Position = UDim2.new(1, -74, 0.5, -13)
+    button.Font = Enum.Font.GothamBold
+    button.TextSize = 10
+    button.TextColor3 = SPX_TEXT
+    button.Parent = card
+    Instance.new("UICorner", button).CornerRadius = UDim.new(1, 0)
+
+    local function paint()
+        local on = enabled[key] == true
+        button.Text = on and "ON" or "OFF"
+        button.BackgroundColor3 = on and SPX_ACCENT or Color3.fromRGB(62, 56, 70)
+    end
+    paint()
+    toggleControls[key] = paint
+
+    button.MouseButton1Click:Connect(function()
+        enabled[key] = not enabled[key]
+        paint()
+        saveSettings()
+
+        if key == "PlayerESP" then
+            if enabled.PlayerESP then
+                for _, player in ipairs(Players:GetPlayers()) do
+                    if player ~= LocalPlayer and player.Character then
+                        setupPlayerCharacter(player, player.Character)
+                    end
+                end
+            else
+                for _, highlight in pairs(playerHighlights) do
+                    if highlight then highlight.Enabled = false end
+                end
+            end
+        elseif key == "Hatches" then
+            if enabled.Hatches then
+                findHatchFolders()
+                for folder in pairs(watchedHatchFolders) do
+                    for _, object in ipairs(folder:GetChildren()) do
+                        processHatchObject(object)
+                    end
+                end
+            else
+                clearCategory("Hatches")
+            end
+        elseif key == "Medkits" then
+            if enabled.Medkits then scanAllMedkits() else clearCategory("Medkits") end
+        elseif key == "StreamMode" or key == "HideUsername" then
+            refreshPlayerBoardNames()
+        elseif key == "BloodBags" or key == "Ammo" or key == "Breakers" then
+            if enabled[key] then
+                for _, mapName in ipairs(MAP_NAMES) do
+                    local map = Workspace:FindFirstChild(mapName)
+                    if map then scanMap(map) end
+                end
+            else
+                clearCategory(key)
+            end
+        elseif string.sub(key, 1, 5) == "Stand" or string.sub(key, 1, 5) == "Vault" then
+            if not enabled[key] then clearCategory(key) end
+            task.defer(scanSpecialTargets)
+        end
+    end)
+end
+
+-- Existing feature controls.
+addSection("Players", "Player appearance", "Suit colors and blackout state")
+addToggle("Players", "PlayerESP", "Player Color ESP", "Highlights player characters using their suit color.")
+addSection("Players", "Suspect detection", "Detection remains independent from notification settings.")
+addSection("Items", "Pickup ESP", "Toggle each existing pickup category independently.")
+addToggle("Items", "BloodBags", "Blood Bags")
+addToggle("Items", "Ammo", "Ammo Boxes")
+addToggle("Items", "Breakers", "Electrical Panels / Breakers")
+addToggle("Items", "Medkits", "Medkits")
+addToggle("Items", "Hatches", "Hatch ESP", "Labels spawned hatches and highlights them through walls.")
+addSection("Stands", "Stand ESP", "Each stand is highlighted only while its own StandItem exists.")
+addToggle("Stands", "StandCamera", "Camera Stand", "Color: #4D9BFF")
+addToggle("Stands", "StandDetector", "Scanner Detector Stand", "Color: #FFD34E")
+addToggle("Stands", "StandSyringe", "Syringe Stand", "Color: #B58CFF")
+addSection("Vaults", "ItemVault + ClawVault ESP", "Shared category toggles cover both vault systems.")
+addToggle("Vaults", "VaultCameras", "Camera Vaults", "ItemVault and CameraClawVault models.")
+addToggle("Vaults", "VaultDefibrillators", "Defibrillator Vaults")
+addToggle("Vaults", "VaultTrackers", "Tracker Vaults")
+addSection("Notifications", "Notification controls", "Disabling alerts does not disable detection.")
+addToggle("Notifications", "BloodNotifications", "Blood Bag Notifications")
+addToggle("Notifications", "HatchNotifications", "Hatch Spawn Notifications", "Uses the existing blood-bag notification sound.")
+addSection("World", "Map status", "Supported maps are scanned for enabled features.")
+addSection("Settings", "Preferences", "Settings save to executor storage when supported; otherwise session memory is used.")
+addSection("Settings", "Board privacy", "Changes names displayed on your local match board only.")
+addToggle("Settings", "StreamMode", "Stream Mode", "Randomizes every player's board name with a unique alias.")
+addToggle("Settings", "HideUsername", "Hide Username", "Randomizes only your own board name; everyone else stays unchanged.")
+
+-- Client-local lighting controls. Settings are re-applied after game phase changes.
+applyLightingSettings()
+function addValueSlider(pageName, labelText, minimum, maximum, step, initialValue, callback)
+    local card = Instance.new("Frame")
+    card.Size = UDim2.new(1, -4, 0, 58)
+    card.BackgroundColor3 = SPX_CARD
+    card.BorderSizePixel = 0
+    card.Parent = pages[pageName]
+    Instance.new("UICorner", card).CornerRadius = UDim.new(0, 9)
+    local label = Instance.new("TextLabel")
+    label.BackgroundTransparency = 1
+    label.Position = UDim2.fromOffset(12, 5)
+    label.Size = UDim2.new(1, -24, 0, 18)
+    label.Font = Enum.Font.GothamMedium
+    label.TextSize = 11
+    label.TextColor3 = SPX_TEXT
+    label.TextXAlignment = Enum.TextXAlignment.Left
+    label.Parent = card
+    local bar = Instance.new("Frame")
+    bar.Position = UDim2.fromOffset(12, 34)
+    bar.Size = UDim2.new(1, -24, 0, 6)
+    bar.BackgroundColor3 = Color3.fromRGB(66, 58, 78)
+    bar.BorderSizePixel = 0
+    bar.Parent = card
+    Instance.new("UICorner", bar).CornerRadius = UDim.new(1, 0)
+    local fill = Instance.new("Frame")
+    fill.Size = UDim2.fromScale(0, 1)
+    fill.BackgroundColor3 = SPX_ACCENT
+    fill.BorderSizePixel = 0
+    fill.Parent = bar
+    Instance.new("UICorner", fill).CornerRadius = UDim.new(1, 0)
+    -- Use a generous invisible hit target so the 6px visual track remains
+    -- easy to grab on touchscreens without changing its appearance.
+    local hit = Instance.new("TextButton")
+    hit.Name = "SliderHitTarget"
+    hit.BackgroundTransparency = 1
+    hit.Text = ""
+    hit.AutoButtonColor = false
+    hit.Active = true
+    hit.Position = UDim2.fromOffset(4, 21)
+    hit.Size = UDim2.new(1, -8, 0, 32)
+    hit.ZIndex = 20
+    hit.Parent = card
+    local value = initialValue
+    local function update(x)
+        local alpha = math.clamp((x - minimum) / (maximum - minimum), 0, 1)
+        value = minimum + math.floor((minimum + alpha * (maximum - minimum) - minimum) / step + 0.5) * step
+        value = math.clamp(value, minimum, maximum)
+        fill.Size = UDim2.fromScale((value - minimum) / (maximum - minimum), 1)
+        label.Text = string.format("%s: %.2f", labelText, value)
+        callback(value)
+    end
+    local dragging = false
+    local activeTouch = nil
+
+    local function setFromInput(input)
+        local trackWidth = math.max(bar.AbsoluteSize.X, 1)
+        local alpha = math.clamp(
+            (input.Position.X - bar.AbsolutePosition.X) / trackWidth,
+            0,
+            1
+        )
+        update(minimum + alpha * (maximum - minimum))
+    end
+
+    hit.InputBegan:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1 then
+            dragging = true
+            activeTouch = nil
+            setFromInput(input)
+        elseif input.UserInputType == Enum.UserInputType.Touch and not activeTouch then
+            -- Capture only the finger that began on this slider. Other fingers
+            -- and other sliders cannot take over this drag.
+            dragging = true
+            activeTouch = input
+            setFromInput(input)
+        end
+    end)
+
+    UserInputService.InputChanged:Connect(function(input)
+        if not dragging then return end
+
+        if activeTouch then
+            if input == activeTouch then
+                -- Keep tracking the captured finger even if it moves beyond
+                -- the visible track; the value clamps to the slider limits.
+                setFromInput(input)
+            end
+        elseif input.UserInputType == Enum.UserInputType.MouseMovement
+            and UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton1) then
+            setFromInput(input)
+        end
+    end)
+
+    UserInputService.InputEnded:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1 and dragging and not activeTouch then
+            dragging = false
+        elseif activeTouch and input == activeTouch then
+            dragging = false
+            activeTouch = nil
+        end
+    end)
+    update(initialValue)
+    return function(newValue) update(newValue) end
+end
+addSection("Settings", "Lighting", "Persistent local lighting controls; values are reapplied when the game changes phases.")
+setBrightness = addValueSlider("Settings", "Brightness", 0, 10, 0.1, currentBrightness, function(v)
+    currentBrightness = v; applySingleLightingSetting("Brightness"); saveSettings()
+end)
+setClockTime = addValueSlider("Settings", "Clock Time", 0, 24, 0.25, currentClockTime, function(v)
+    currentClockTime = v; applySingleLightingSetting("ClockTime"); saveSettings()
+end)
+setExposure = addValueSlider("Settings", "Exposure Compensation", -3, 3, 0.05, currentExposure, function(v)
+    currentExposure = v; applySingleLightingSetting("ExposureCompensation"); saveSettings()
+end)
+setDensity = addValueSlider("Settings", "Atmosphere Density", 0, 1, 0.01, currentDensity, function(v)
+    currentDensity = v; applySingleLightingSetting("Density"); saveSettings()
+end)
+setHaze = addValueSlider("Settings", "Atmosphere Haze", 0, 10, 0.05, currentHaze, function(v)
+    currentHaze = v; applySingleLightingSetting("Haze"); saveSettings()
+end)
+setGlare = addValueSlider("Settings", "Atmosphere Glare", 0, 10, 0.05, currentGlare, function(v)
+    currentGlare = v; applySingleLightingSetting("Glare"); saveSettings()
+end)
+setOffset = addValueSlider("Settings", "Atmosphere Offset", 0, 1, 0.01, currentOffset, function(v)
+    currentOffset = v; applySingleLightingSetting("Offset"); saveSettings()
+end)
+
+-- No Fog is a persistent local preference. Activated supports both mouse and touch.
+noFogButton = Instance.new("TextButton")
+noFogButton.Name = "NoFogButton"
+noFogButton.Size = UDim2.new(1, -4, 0, 42)
+noFogButton.BackgroundColor3 = noFogEnabled and Color3.fromRGB(49, 91, 72) or SPX_CARD
+noFogButton.TextColor3 = SPX_TEXT
+noFogButton.Font = Enum.Font.GothamMedium
+noFogButton.TextSize = 11
+noFogButton.AutoButtonColor = true
+noFogButton.Text = noFogEnabled and "No Fog: ON" or "No Fog: OFF"
+noFogButton.Parent = pages["Settings"]
+Instance.new("UICorner", noFogButton).CornerRadius = UDim.new(0, 8)
+noFogButton.Activated:Connect(function()
+    noFogEnabled = not noFogEnabled
+    if noFogEnabled then
+        applyNoFogSettings()
+    else
+        -- Restore the selected Atmosphere slider values when the effect is disabled.
+        applyLightingSettings()
+    end
+    noFogButton.Text = noFogEnabled and "No Fog: ON" or "No Fog: OFF"
+    noFogButton.BackgroundColor3 = noFogEnabled and Color3.fromRGB(49, 91, 72) or SPX_CARD
+    saveSettings()
+end)
+
+-- Re-apply selected values if the game or a phase script overwrites Lighting.
+function watchLightingProperty(signal, settingName)
+    table.insert(lightingConnections, signal:Connect(function()
+        if not applyingLighting and spxGui.Parent then
+            task.defer(function() applySingleLightingSetting(settingName) end)
+        end
+    end))
+end
+watchLightingProperty(Lighting:GetPropertyChangedSignal("Brightness"), "Brightness")
+watchLightingProperty(Lighting:GetPropertyChangedSignal("ClockTime"), "ClockTime")
+watchLightingProperty(Lighting:GetPropertyChangedSignal("ExposureCompensation"), "ExposureCompensation")
+table.insert(lightingConnections, Lighting:GetPropertyChangedSignal("FogStart"):Connect(function()
+    if noFogEnabled and not applyingLighting and spxGui.Parent then task.defer(applyNoFogSettings) end
+end))
+table.insert(lightingConnections, Lighting:GetPropertyChangedSignal("FogEnd"):Connect(function()
+    if noFogEnabled and not applyingLighting and spxGui.Parent then task.defer(applyNoFogSettings) end
+end))
+watchedAtmospheres = {}
+function watchAtmosphere(atmosphere)
+    if not atmosphere or watchedAtmospheres[atmosphere] then return end
+    watchedAtmospheres[atmosphere] = true
+    rememberAtmosphereOriginals(atmosphere)
+    for _, property in ipairs({"Density", "Haze", "Glare", "Offset"}) do
+        local propertyName = property
+        table.insert(lightingConnections, atmosphere:GetPropertyChangedSignal(propertyName):Connect(function()
+            if not applyingLighting and spxGui.Parent then
+                task.defer(function()
+                    if noFogEnabled then applyNoFogSettings() else applySingleLightingSetting(propertyName) end
+                end)
+            end
+        end))
+    end
+end
+watchAtmosphere(originalAtmosphere)
+table.insert(lightingConnections, Lighting.ChildAdded:Connect(function(child)
+    if child:IsA("Atmosphere") then
+        watchAtmosphere(child)
+        if not applyingLighting then
+            task.defer(function()
+                if noFogEnabled then
+                    applyNoFogSettings()
+                else
+                    for _, property in ipairs({"Density", "Haze", "Glare", "Offset"}) do
+                        applySingleLightingSetting(property)
+                    end
+                end
+            end)
+        end
+    end
+end))
+table.insert(lightingConnections, Lighting.ChildRemoved:Connect(function(child)
+    if child:IsA("Atmosphere") and not applyingLighting and spxGui.Parent then
+        task.defer(function()
+            if noFogEnabled then
+                applyNoFogSettings()
+            else
+                for _, property in ipairs({"Density", "Haze", "Glare", "Offset"}) do
+                    applySingleLightingSetting(property)
+                end
+            end
+        end)
+    end
+end))
+addSection("Credits", "SYNCWARE V2", "Made by Yifan")
+addSection("Credits", "Thank you", "Thanks for using Syncware V2. Use responsibly.")
+
+-- Admin is deliberately local-only. No fake global users or permanent logger.
+if pages.Admin then
+    addSection("Admin", "Owner Control Center", "Owner account verified by Roblox UserId.")
+    addSection("Admin", "Local diagnostics", "This LocalScript cannot securely enumerate users across servers or revoke another client's access.")
+    addSection("Admin", "Owner identity", "UserId: " .. tostring(LocalPlayer.UserId))
+    addSection("Admin", "Session", "Local session diagnostics only; no shared usage database is available.")
+end
+
+-- Overview dashboard cards.
+function addInfoCard(titleText, valueText, detailText)
+    local card = Instance.new("Frame")
+    card.Size = UDim2.new(1, -4, 0, 68)
+    card.BackgroundColor3 = SPX_CARD
+    card.BorderSizePixel = 0
+    card.Parent = pages.Overview
+    Instance.new("UICorner", card).CornerRadius = UDim.new(0, 10)
+    local t = Instance.new("TextLabel")
+    t.BackgroundTransparency = 1
+    t.Position = UDim2.fromOffset(12, 7)
+    t.Size = UDim2.new(1, -24, 0, 18)
+    t.Font = Enum.Font.Gotham
+    t.Text = titleText
+    t.TextColor3 = SPX_MUTED
+    t.TextSize = 10
+    t.TextXAlignment = Enum.TextXAlignment.Left
+    t.Parent = card
+    local v = Instance.new("TextLabel")
+    v.BackgroundTransparency = 1
+    v.Position = UDim2.fromOffset(12, 25)
+    v.Size = UDim2.new(1, -24, 0, 24)
+    v.Font = Enum.Font.GothamBold
+    v.Text = valueText
+    v.TextColor3 = SPX_TEXT
+    v.TextSize = 14
+    v.TextXAlignment = Enum.TextXAlignment.Left
+    v.Parent = card
+    if detailText then
+        local d = Instance.new("TextLabel")
+        d.BackgroundTransparency = 1
+        d.Position = UDim2.fromOffset(12, 49)
+        d.Size = UDim2.new(1, -24, 0, 14)
+        d.Font = Enum.Font.Gotham
+        d.Text = detailText
+        d.TextColor3 = SPX_MUTED
+        d.TextSize = 8
+        d.TextXAlignment = Enum.TextXAlignment.Left
+        d.Parent = card
+    end
+end
+addSection("Overview", "Welcome to Syncware V2", "Live information for this client session.")
+accountDisplay = isOwner and displayName or (displayName .. "  •  " .. tostring(LocalPlayer.UserId))
+addInfoCard("ACCOUNT", accountDisplay, isOwner and "Creator / Owner" or "Users")
+mapInfo = Instance.new("TextLabel")
+mapInfo.Size = UDim2.new(1, -4, 0, 28)
+mapInfo.BackgroundTransparency = 1
+mapInfo.Font = Enum.Font.GothamMedium
+mapInfo.Text = "Current map: detecting..."
+mapInfo.TextColor3 = SPX_MUTED
+mapInfo.TextSize = 10
+mapInfo.TextXAlignment = Enum.TextXAlignment.Left
+mapInfo.Parent = pages.Overview
+addInfoCard("FEATURES", "Independent toggles", "Player, pickup, stand, vault and notification controls.")
+addInfoCard("SUSPECTS", "2 / 3 collection rules", "Provisional at 2 collections; confirmed at 3.")
+
+-- Appearance presets and custom accent.
+addSection("Appearance", "Accent presets", "UI colors do not change ESP category colors.")
+themeRow = Instance.new("Frame")
+themeRow.Size = UDim2.new(1, -4, 0, 42)
+themeRow.BackgroundTransparency = 1
+themeRow.Parent = pages.Appearance
+themeLayout = Instance.new("UIListLayout")
+themeLayout.FillDirection = Enum.FillDirection.Horizontal
+themeLayout.Padding = UDim.new(0, 6)
+themeLayout.Parent = themeRow
+themes = {
+    {"Purple", Color3.fromRGB(157, 105, 245)},
+    {"Blue", Color3.fromRGB(75, 145, 255)},
+    {"Pink", Color3.fromRGB(245, 105, 190)},
+    {"Red", Color3.fromRGB(235, 80, 95)},
+    {"Grey", Color3.fromRGB(145, 145, 160)},
+    {"Black", Color3.fromRGB(75, 75, 85)}
+}
+for _, theme in ipairs(themes) do
+    local b = Instance.new("TextButton")
+    b.Size = UDim2.fromOffset(70, 32)
+    b.BackgroundColor3 = theme[2]
+    b.Text = theme[1]
+    b.TextColor3 = Color3.fromRGB(255, 255, 255)
+    b.Font = Enum.Font.GothamMedium
+    b.TextSize = 9
+    b.Parent = themeRow
+    Instance.new("UICorner", b).CornerRadius = UDim.new(0, 7)
+    b.MouseButton1Click:Connect(function()
+        SPX_ACCENT = theme[2]
+        panelOutline.Color = SPX_ACCENT
+        floatingStroke.Color = SPX_ACCENT
+        loadingStroke.Color = SPX_ACCENT
+        for _, nav in pairs(navButtons) do
+            if nav.BackgroundTransparency < 1 then nav.BackgroundColor3 = SPX_ACCENT end
+        end
+    end)
+end
+addSection("Appearance", "Visual note", "Roblox blur is not consistently available to LocalScripts; transparency and tint provide the glass effect.")
+
+-- Settings actions.
+function addActionButton(pageName, label, callback, danger)
+    local b = Instance.new("TextButton")
+    b.Size = UDim2.new(1, -4, 0, 39)
+    b.BackgroundColor3 = danger and Color3.fromRGB(79, 39, 51) or SPX_CARD
+    b.Text = label
+    b.TextColor3 = SPX_TEXT
+    b.Font = Enum.Font.GothamMedium
+    b.TextSize = 11
+    b.Parent = pages[pageName]
+    Instance.new("UICorner", b).CornerRadius = UDim.new(0, 8)
+    b.MouseButton1Click:Connect(callback)
+    return b
+end
+addActionButton("Settings", "Save current settings", function()
+    saveSettings()
+end)
+function setTeleportButton(button, text, color)
+    if not button or not button.Parent then return end
+    button.Text = text
+    if color then button.BackgroundColor3 = color end
+end
+function beginTeleport(button, actionLabel, callback)
+    if button:GetAttribute("TeleportBusy") then return end
+    button:SetAttribute("TeleportBusy", true)
+    setTeleportButton(button, actionLabel .. "...", Color3.fromRGB(75, 62, 105))
+    task.spawn(function()
+        local ok, err = pcall(callback)
+        if not ok then
+            button:SetAttribute("TeleportBusy", false)
+            setTeleportButton(button, actionLabel .. " failed - retry", Color3.fromRGB(105, 48, 58))
+            warn("[Syncware V2] " .. actionLabel .. " failed: " .. tostring(err))
+            task.delay(3, function()
+                if button.Parent and not button:GetAttribute("TeleportBusy") then
+                    setTeleportButton(button, actionLabel, SPX_CARD)
+                end
+            end)
+        end
+    end)
+end
+serverHopButton = addActionButton("Settings", "Server Hop", function() end)
+rejoinButton = addActionButton("Settings", "Rejoin Current Server", function() end)
+serverHopButton.MouseButton1Click:Connect(function()
+    beginTeleport(serverHopButton, "Finding another server", function()
+        -- Roblox matchmaking assigns a fresh public server for this place.
+        TeleportService:Teleport(game.PlaceId, LocalPlayer)
+    end)
+end)
+rejoinButton.MouseButton1Click:Connect(function()
+    beginTeleport(rejoinButton, "Rejoining", function()
+        TeleportService:TeleportToPlaceInstance(game.PlaceId, game.JobId, LocalPlayer)
+    end)
+end)
+TeleportService.TeleportInitFailed:Connect(function(player, result, message)
+    if player ~= LocalPlayer then return end
+    for _, button in ipairs({serverHopButton, rejoinButton}) do
+        if button:GetAttribute("TeleportBusy") then
+            button:SetAttribute("TeleportBusy", false)
+            setTeleportButton(button, "Teleport failed - retry", Color3.fromRGB(105, 48, 58))
+            task.delay(3, function()
+                if button.Parent and not button:GetAttribute("TeleportBusy") then
+                    setTeleportButton(button, button == serverHopButton and "Server Hop" or "Rejoin Current Server", SPX_CARD)
+                end
+            end)
+        end
+    end
+    warn("[Syncware V2] Teleport failed: " .. tostring(message or result))
+end)
+addActionButton("Settings", "Reset settings", function()
+    for key in pairs(enabled) do
+        enabled[key] = false
+    end
+    enabled.PlayerESP = true
+    enabled.BloodNotifications = true
+    currentBrightness = originalBrightness
+    currentClockTime = originalClockTime
+    currentExposure = originalExposureCompensation
+    currentDensity = originalAtmosphereValues and originalAtmosphereValues.Density or 0.3
+    currentHaze = originalAtmosphereValues and originalAtmosphereValues.Haze or 0
+    currentGlare = originalAtmosphereValues and originalAtmosphereValues.Glare or 0
+    currentOffset = originalAtmosphereValues and originalAtmosphereValues.Offset or 0
+    noFogEnabled = false
+    if noFogButton then
+        noFogButton.Text = "No Fog: OFF"
+        noFogButton.BackgroundColor3 = SPX_CARD
+    end
+    restoreOriginalLighting()
+    if setBrightness then setBrightness(originalBrightness) end
+    if setClockTime then setClockTime(originalClockTime) end
+    if setExposure then setExposure(currentExposure) end
+    if setDensity then setDensity(currentDensity) end
+    if setHaze then setHaze(currentHaze) end
+    if setGlare then setGlare(currentGlare) end
+    if setOffset then setOffset(currentOffset) end
+    for key, paint in pairs(toggleControls) do paint() end
+    refreshPlayerBoardNames()
+    for key in pairs(highlights) do
+        if highlights[key] then highlights[key]:Destroy() end
+    end
+    table.clear(highlights)
+    saveSettings()
+end)
+addActionButton("Settings", "Unload Syncware V2", function()
+    disconnectPlayerBoardConnections()
+    restoreOriginalLighting()
+    for _, connection in ipairs(lightingConnections) do connection:Disconnect() end
+    for _, highlight in pairs(playerHighlights) do
+        if highlight then highlight:Destroy() end
+    end
+    for _, highlight in pairs(highlights) do
+        if highlight then highlight:Destroy() end
+    end
+    for _, billboard in pairs(hatchLabels) do
+        if billboard then billboard:Destroy() end
+    end
+    for _, billboard in pairs(bloodBagTimers) do
+        if billboard then billboard:Destroy() end
+    end
+    if notificationGui and notificationGui.Parent then notificationGui:Destroy() end
+    spxGui:Destroy()
+end, true)
+
+-- Live special-object scanning. Vault folders may be named with no suffix or
+-- numbered 1-9; scan all matching folders rather than relying on fixed names.
+specialNames = {
+    Stand_Camera = {"StandCamera", "StandItem"},
+    Stand_Detector = {"StandDetector", "StandItem"},
+    Stand_Syringe = {"StandSyringe", "StandItem"},
+}
+VAULT_FOLDER_BASES = {"ItemVaults", "ClawVaults"}
+VAULT_ITEM_CATEGORIES = {
+    photo = "VaultCameras",
+    Defibrillator = "VaultDefibrillators",
+    TrackerDisc = "VaultTrackers",
+}
+SPECIAL_CATEGORIES = {
+    StandCamera = true, StandDetector = true, StandSyringe = true,
+    VaultCameras = true, VaultDefibrillators = true, VaultTrackers = true,
+}
+
+function isVaultFolderName(name)
+    for _, base in ipairs(VAULT_FOLDER_BASES) do
+        if name == base then return true end
+        for digit = 1, 9 do
+            if name == base .. tostring(digit) then return true end
+        end
+    end
+    return false
+end
+
+function hasSpecialTargetToggleEnabled()
+    for category in pairs(SPECIAL_CATEGORIES) do
+        if enabled[category] then return true end
+    end
+    return false
+end
+
+function getVaultCategory(vault)
+    if not vault or not vault:IsA("Model") then return nil end
+
+    -- The supported item can be nested under ItemVault, VaultItem, or both.
+    -- Do not infer the category from the outer vault's name: the item inside
+    -- determines whether this is a camera, defibrillator, or tracker vault.
+    for _, container in ipairs(vault:GetDescendants()) do
+        if container.Name == "ItemVault" or container.Name == "VaultItem" then
+            for _, item in ipairs(container:GetDescendants()) do
+                if item:IsA("Model") or item:IsA("BasePart") then
+                    local category = VAULT_ITEM_CATEGORIES[item.Name]
+                    if category then
+                        return category
+                    end
+                end
+            end
+        end
+    end
+
+    return nil
+end
+
+scanSpecialTargets = function()
+    if not hasSpecialTargetToggleEnabled() then
+        for object, highlight in pairs(highlights) do
+            if SPECIAL_CATEGORIES[highlight.Name:gsub("^Yifan_", "")] then
+                highlight:Destroy()
+                highlights[object] = nil
+            end
+        end
+        return
+    end
+
+    local validTargets = {}
+    local function scanStandFolder(folder)
+        for _, stand in ipairs(folder:GetChildren()) do
+            local config = specialNames[stand.Name]
+            local item = stand:FindFirstChild("StandItem")
+            if config and enabled[config[1]] and item and item:IsA("Model") then
+                validTargets[stand] = true
+                addHighlight(stand, config[1])
+            end
+        end
+    end
+
+    local scannedVaultFolders = {}
+    local function scanRoot(root)
+        if not root then return end
+        for _, candidate in ipairs(root:GetDescendants()) do
+            if candidate:IsA("Folder") then
+                if candidate.Name == "ItemStands" then
+                    scanStandFolder(candidate)
+                elseif isVaultFolderName(candidate.Name) and not scannedVaultFolders[candidate] then
+                    scannedVaultFolders[candidate] = true
+                    -- Vault folders can contain wrapper folders/models. Find
+                    -- supported vault models, but highlight only the outermost
+                    -- matching model in each branch to avoid nested duplicate
+                    -- highlights on the same vault.
+                    local vaultCandidates = {}
+                    for _, descendant in ipairs(candidate:GetDescendants()) do
+                        if descendant:IsA("Model") then
+                            local category = getVaultCategory(descendant)
+                            if category and enabled[category] then
+                                vaultCandidates[descendant] = category
+                            end
+                        end
+                    end
+
+                    for vault, category in pairs(vaultCandidates) do
+                        local parent = vault.Parent
+                        local hasMatchingModelAncestor = false
+                        while parent and parent ~= candidate do
+                            if parent:IsA("Model") and vaultCandidates[parent] == category then
+                                hasMatchingModelAncestor = true
+                                break
+                            end
+                            parent = parent.Parent
+                        end
+
+                        if not hasMatchingModelAncestor then
+                            validTargets[vault] = true
+                            addHighlight(vault, category)
+                        end
+                    end
+                end
+            end
+        end
+    end
+
+    for _, mapName in ipairs(MAP_NAMES) do
+        scanRoot(Workspace:FindFirstChild(mapName))
+    end
+    scanRoot(Workspace:FindFirstChild("prison_break"))
+
+    -- Remove stale highlights when a stand item or vault item is removed,
+    -- replaced, or its category toggle is disabled.
+    for object, highlight in pairs(highlights) do
+        local category = highlight.Name:gsub("^Yifan_", "")
+        if SPECIAL_CATEGORIES[category] and not validTargets[object] then
+            highlight:Destroy()
+            highlights[object] = nil
+        end
+    end
+end
+
+specialScanQueued = false
+
+function requestSpecialTargetScan()
+    if specialScanQueued or not hasSpecialTargetToggleEnabled() then
+        return
+    end
+
+    specialScanQueued = true
+
+    task.defer(function()
+        specialScanQueued = false
+
+        if spxGui.Parent then
+            scanSpecialTargets()
+        end
+    end)
+end
+
+function hatchSpawnNotice()
+    if not enabled.HatchNotifications then return end
+    local frame = Instance.new("Frame")
+    frame.Size = UDim2.fromOffset(270, 48)
+    frame.Position = UDim2.new(1, -290, 0, 28)
+    frame.BackgroundColor3 = Color3.fromRGB(27, 22, 36)
+    frame.BorderSizePixel = 0
+    frame.Parent = spxGui
+    Instance.new("UICorner", frame).CornerRadius = UDim.new(0, 9)
+    local stroke = Instance.new("UIStroke")
+    stroke.Color = SPX_ACCENT
+    stroke.Parent = frame
+    local label = Instance.new("TextLabel")
+    label.BackgroundTransparency = 1
+    label.Size = UDim2.new(1, -18, 1, 0)
+    label.Position = UDim2.fromOffset(9, 0)
+    label.RichText = true
+    label.Font = Enum.Font.GothamBold
+    label.TextSize = 13
+    label.TextXAlignment = Enum.TextXAlignment.Left
+    label.TextColor3 = SPX_TEXT
+    label.Text = '<font color="#D8B8FF">Hatch</font> Spawned!'
+    label.Parent = frame
+    local sound = Instance.new("Sound")
+    sound.SoundId = SOUND_ID
+    sound.Volume = 0.7
+    sound.Parent = frame
+    sound:Play()
+    task.delay(4, function()
+        if frame.Parent then frame:Destroy() end
+    end)
+end
+
+seenHatches = {}
+function watchSpawnedHatch(object)
+    if not enabled.HatchNotifications then return end
+    local hatch = object:IsA("Model") and object or object:FindFirstAncestorOfClass("Model")
+    if not hatch or seenHatches[hatch] then return end
+    if not hatch:IsDescendantOf(Workspace) then return end
+    local escapeFolder = Workspace:FindFirstChild("EscapeHatches")
+    if not escapeFolder or not hatch:IsDescendantOf(escapeFolder) then return end
+    seenHatches[hatch] = true
+    hatchSpawnNotice()
+    task.delay(30, function() seenHatches[hatch] = nil end)
+end
+
+Workspace.DescendantAdded:Connect(function(object)
+    -- Catch folder creation, vault insertion, and late-arriving item models.
+    local ancestor = object
+    local specialRelated = isVaultFolderName(object.Name) or specialNames[object.Name] ~= nil
+    while ancestor and not specialRelated do
+        ancestor = ancestor.Parent
+        if ancestor and (isVaultFolderName(ancestor.Name) or specialNames[ancestor.Name]) then
+            specialRelated = true
+        end
+    end
+    if specialRelated then requestSpecialTargetScan() end
+
+    if enabled.HatchNotifications and object:IsA("Model") then
+        task.defer(function()
+            watchSpawnedHatch(object)
+        end)
+    end
+end)
+
+Workspace.DescendantRemoving:Connect(function(object)
+    local target = specialNames[object.Name] and object or nil
+    if not target then
+        local ancestor = object.Parent
+        while ancestor do
+            if specialNames[ancestor.Name] or ancestor.Name == "ItemVault" or ancestor.Name == "VaultItem" then
+                target = ancestor:IsA("Model") and ancestor or ancestor.Parent
+                break
+            end
+            ancestor = ancestor.Parent
+        end
+    end
+    if target and highlights[target] then
+        highlights[target]:Destroy()
+        highlights[target] = nil
+    end
+    requestSpecialTargetScan()
+end)
+
+-- Map bounds are cached; map status is refreshed less often. Special-object
+-- scans are skipped entirely unless at least one related toggle is enabled.
+task.spawn(function()
+    local lastStatusUpdate = 0
+    local lastSpecialFallback = 0
+
+    while spxGui.Parent do
+        local now = os.clock()
+
+        if now - lastStatusUpdate >= 3 then
+            lastStatusUpdate = now
+
+            local current = getActiveMap()
+            mapInfo.Text = "Current map: "
+                .. (current and current.Name or "Unknown / loading")
+        end
+
+        if hasSpecialTargetToggleEnabled()
+            and now - lastSpecialFallback >= 2 then
+
+            lastSpecialFallback = now
+            scanSpecialTargets()
+        end
+
+        task.wait(1)
+    end
+end)
+
+-- Rebuild the existing hatch watchers when the notification toggle is enabled.
+originalHatchToggle = toggleControls.Hatches
+if originalHatchToggle then originalHatchToggle() end
+
+-- Drag the main panel from the top bar; ignore clicks on controls.
+do
+    local dragging, dragStart, startPos = false, nil, nil
+    topBar.InputBegan:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+            dragging = true
+            dragStart = input.Position
+            startPos = panel.Position
+        end
+    end)
+    UserInputService.InputChanged:Connect(function(input)
+        if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+            local delta = input.Position - dragStart
+            panel.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
+        end
+    end)
+    UserInputService.InputEnded:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+            dragging = false
+        end
+    end)
+end
+
+panelScale = Instance.new("UIScale")
+panelScale.Scale = 1
+panelScale.Parent = panel
+panelHomeSize = panel.Size
+panelHomePosition = panel.Position
+panelAnimating = false
+panelIsOpen = true
+panelTransparency = {}
+function rememberPanelTransparency(object)
+    local values = {}
+    if object:IsA("GuiObject") then values.BackgroundTransparency = object.BackgroundTransparency end
+    if object:IsA("TextLabel") or object:IsA("TextButton") or object:IsA("TextBox") then
+        values.TextTransparency = object.TextTransparency
+        values.TextStrokeTransparency = object.TextStrokeTransparency
+    end
+    if object:IsA("ImageLabel") or object:IsA("ImageButton") then values.ImageTransparency = object.ImageTransparency end
+    if object:IsA("UIStroke") then values.Transparency = object.Transparency end
+    if next(values) then panelTransparency[object] = values end
+end
+rememberPanelTransparency(panel)
+for _, descendant in ipairs(panel:GetDescendants()) do rememberPanelTransparency(descendant) end
+function fadePanel(fadeOut, duration)
+    local info = TweenInfo.new(duration, Enum.EasingStyle.Quint,
+        fadeOut and Enum.EasingDirection.In or Enum.EasingDirection.Out)
+    for object, originals in pairs(panelTransparency) do
+        if object.Parent then
+            local goals = {}
+            for property, original in pairs(originals) do
+                goals[property] = fadeOut and 1 or original
+            end
+            TweenService:Create(object, info, goals):Play()
+        end
+    end
+end
+function hidePanel()
+    if panelAnimating or not panelIsOpen then return end
+    panelAnimating = true
+    panelIsOpen = false
+    fadePanel(true, 0.34)
+    local scaleTween = TweenService:Create(panelScale,
+        TweenInfo.new(0.38, Enum.EasingStyle.Quint, Enum.EasingDirection.In), {Scale = 0.86})
+    local positionTween = TweenService:Create(panel,
+        TweenInfo.new(0.38, Enum.EasingStyle.Quint, Enum.EasingDirection.In),
+        {Position = panelHomePosition + UDim2.fromOffset(0, 20)})
+    scaleTween:Play(); positionTween:Play(); positionTween.Completed:Wait()
+    panel.Visible = false
+    panel.Position = panelHomePosition
+    panelScale.Scale = 1
+    floatingReopen.Visible = true
+    floatingReopen.BackgroundTransparency = 1
+    floatingReopen.TextTransparency = 1
+    TweenService:Create(floatingReopen, TweenInfo.new(0.22, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+        {BackgroundTransparency = 0, TextTransparency = 0}):Play()
+    panelAnimating = false
+end
+function showPanel()
+    if panelAnimating or panelIsOpen then return end
+    panelAnimating = true
+    panelIsOpen = true
+    floatingReopen.Visible = false
+    panel.Visible = true
+    panel.Position = panelHomePosition + UDim2.fromOffset(0, 18)
+    panelScale.Scale = 0.86
+    fadePanel(false, 0.42)
+    local scaleTween = TweenService:Create(panelScale,
+        TweenInfo.new(0.48, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {Scale = 1})
+    local positionTween = TweenService:Create(panel,
+        TweenInfo.new(0.46, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {Position = panelHomePosition})
+    scaleTween:Play(); positionTween:Play(); positionTween.Completed:Wait()
+    panelAnimating = false
+end
+minimize.MouseButton1Click:Connect(hidePanel)
+
+do
+    local dragging = false
+    local dragStart = nil
+    local startPosition = nil
+    local activeInputType = nil
+    local moved = false
+    local DRAG_THRESHOLD = 7
+
+    floatingReopen.InputBegan:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1
+            or input.UserInputType == Enum.UserInputType.Touch then
+
+            dragging = true
+            moved = false
+            dragStart = input.Position
+            startPosition = floatingReopen.Position
+            activeInputType = input.UserInputType
+        end
+    end)
+
+    UserInputService.InputChanged:Connect(function(input)
+        if not dragging then
+            return
+        end
+
+        local isMouseMove = activeInputType == Enum.UserInputType.MouseButton1
+            and input.UserInputType == Enum.UserInputType.MouseMovement
+        local isTouchMove = activeInputType == Enum.UserInputType.Touch
+            and input.UserInputType == Enum.UserInputType.Touch
+
+        if not isMouseMove and not isTouchMove then
+            return
+        end
+
+        local delta = input.Position - dragStart
+
+        if delta.Magnitude >= DRAG_THRESHOLD then
+            moved = true
+        end
+
+        if moved then
+            floatingReopen.Position = UDim2.new(
+                startPosition.X.Scale,
+                startPosition.X.Offset + delta.X,
+                startPosition.Y.Scale,
+                startPosition.Y.Offset + delta.Y
+            )
+        end
+    end)
+
+    UserInputService.InputEnded:Connect(function(input)
+        local matchingEnd =
+            (activeInputType == Enum.UserInputType.MouseButton1
+                and input.UserInputType == Enum.UserInputType.MouseButton1)
+            or (activeInputType == Enum.UserInputType.Touch
+                and input.UserInputType == Enum.UserInputType.Touch)
+
+        if dragging and matchingEnd then
+            dragging = false
+
+            if not moved then
+                showPanel()
+            end
+
+            dragStart = nil
+            startPosition = nil
+            activeInputType = nil
+        end
+    end)
+end
+
+function startTime()
+    return os.clock()
+end
+sessionStartedAt = startTime()
+task.spawn(function()
+    while spxGui.Parent do
+        local elapsed = math.floor(os.clock() - sessionStartedAt)
+        local hours = math.floor(elapsed / 3600)
+        local minutes = math.floor((elapsed % 3600) / 60)
+        local seconds = elapsed % 60
+        pageSubtitle.Text = string.format("Session %02d:%02d:%02d", hours, minutes, seconds)
+        task.wait(1)
+    end
+end)
+
+-- Initial state and first scan.
+if activePage then pages[activePage].Visible = false end
+activePage = "Overview"
+pages.Overview.Visible = true
+pageTitle.Text = "Overview"
+pageSubtitle.Text = "Your session at a glance"
+navButtons.Overview.BackgroundTransparency = 0
+navButtons.Overview.BackgroundColor3 = Color3.fromRGB(57, 39, 82)
+navButtons.Overview.TextColor3 = SPX_TEXT
+scanSpecialTargets()
+if not enabled.PlayerESP then
+    for _, highlight in pairs(playerHighlights) do
+        if highlight then highlight.Enabled = false end
+    end
+else
+    for _, player in ipairs(Players:GetPlayers()) do
+        if player ~= LocalPlayer and player.Character then
+            setupPlayerCharacter(player, player.Character)
+        end
+    end
+end
+saveSettings()
