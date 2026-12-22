@@ -171,6 +171,7 @@ COLORS = {
     VaultCameras = Color3.fromRGB(0, 220, 203),
     VaultDefibrillators = Color3.fromRGB(184, 243, 74),
     VaultTrackers = Color3.fromRGB(255, 79, 200),
+    VaultTraps = Color3.fromRGB(255, 112, 72),
 }
 
 -- PLAYER ESP COLORS
@@ -214,6 +215,7 @@ enabled = {
     VaultCameras = false,
     VaultDefibrillators = false,
     VaultTrackers = false,
+    VaultTraps = false,
 
     HatchNotifications = false,
     BloodNotifications = true,
@@ -2809,9 +2811,9 @@ end
 
 toggleControls = {}
 scanSpecialTargets = nil -- forward declaration for toggle callbacks
-function addToggle(pageName, key, label, description)
+function addToggle(pageName, key, label, description, previewColor)
     local card = Instance.new("Frame")
-    card.Size = UDim2.new(1, -4, 0, description and 57 or 45)
+    card.Size = UDim2.new(1, -4, 0, previewColor and 72 or (description and 57 or 45))
     card.BackgroundColor3 = SPX_CARD
     card.BackgroundTransparency = 0.08
     card.BorderSizePixel = 0
@@ -2832,7 +2834,7 @@ function addToggle(pageName, key, label, description)
     if description then
         local desc = Instance.new("TextLabel")
         desc.BackgroundTransparency = 1
-        desc.Position = UDim2.fromOffset(12, 29)
+        desc.Position = UDim2.fromOffset(12, previewColor and 25 or 29)
         desc.Size = UDim2.new(1, -100, 0, 17)
         desc.Font = Enum.Font.Gotham
         desc.Text = description
@@ -2840,6 +2842,28 @@ function addToggle(pageName, key, label, description)
         desc.TextSize = 9
         desc.TextXAlignment = Enum.TextXAlignment.Left
         desc.Parent = card
+    end
+
+    if previewColor then
+        local colorBox = Instance.new("Frame")
+        colorBox.Name = key .. "ColorPreview"
+        colorBox.Position = UDim2.fromOffset(12, 49)
+        colorBox.Size = UDim2.fromOffset(18, 10)
+        colorBox.BackgroundColor3 = previewColor
+        colorBox.BorderSizePixel = 0
+        colorBox.Parent = card
+        Instance.new("UICorner", colorBox).CornerRadius = UDim.new(0, 3)
+
+        local colorCaption = Instance.new("TextLabel")
+        colorCaption.BackgroundTransparency = 1
+        colorCaption.Position = UDim2.fromOffset(36, 45)
+        colorCaption.Size = UDim2.new(1, -125, 0, 18)
+        colorCaption.Font = Enum.Font.Gotham
+        colorCaption.Text = "Highlight color"
+        colorCaption.TextColor3 = SPX_MUTED
+        colorCaption.TextSize = 9
+        colorCaption.TextXAlignment = Enum.TextXAlignment.Left
+        colorCaption.Parent = card
     end
 
     local button = Instance.new("TextButton")
@@ -2922,9 +2946,10 @@ addToggle("Stands", "StandCamera", "Camera Stand", "Color: #4D9BFF")
 addToggle("Stands", "StandDetector", "Scanner Detector Stand", "Color: #FFD34E")
 addToggle("Stands", "StandSyringe", "Syringe Stand", "Color: #B58CFF")
 addSection("Vaults", "ItemVault + ClawVault ESP", "Shared category toggles cover both vault systems.")
-addToggle("Vaults", "VaultCameras", "Camera Vaults", "ItemVault and CameraClawVault models.")
-addToggle("Vaults", "VaultDefibrillators", "Defibrillator Vaults")
-addToggle("Vaults", "VaultTrackers", "Tracker Vaults")
+addToggle("Vaults", "VaultCameras", "Camera Vaults", "ItemVault and CameraClawVault models.", COLORS.VaultCameras)
+addToggle("Vaults", "VaultDefibrillators", "Defibrillator Vaults", "Highlights Defibrillator items.", COLORS.VaultDefibrillators)
+addToggle("Vaults", "VaultTrackers", "Tracker Vaults", "Highlights TrackerDisc items.", COLORS.VaultTrackers)
+addToggle("Vaults", "VaultTraps", "Trap Vaults", "Highlights vaults containing the Pod item.", COLORS.VaultTraps)
 addSection("Notifications", "Notification controls", "Disabling alerts does not disable detection.")
 addToggle("Notifications", "BloodNotifications", "Blood Bag Notifications")
 addToggle("Notifications", "HatchNotifications", "Hatch Spawn Notifications", "Uses the existing blood-bag notification sound.")
@@ -3391,10 +3416,12 @@ VAULT_ITEM_CATEGORIES = {
     photo = "VaultCameras",
     Defibrillator = "VaultDefibrillators",
     TrackerDisc = "VaultTrackers",
+    Pod = "VaultTraps",
 }
 SPECIAL_CATEGORIES = {
     StandCamera = true, StandDetector = true, StandSyringe = true,
     VaultCameras = true, VaultDefibrillators = true, VaultTrackers = true,
+    VaultTraps = true,
 }
 
 function isVaultFolderName(name)
@@ -3417,18 +3444,25 @@ end
 function getVaultCategory(vault)
     if not vault or not vault:IsA("Model") then return nil end
 
-    -- The supported item can be nested under ItemVault, VaultItem, or both.
-    -- Do not infer the category from the outer vault's name: the item inside
-    -- determines whether this is a camera, defibrillator, or tracker vault.
-    for _, container in ipairs(vault:GetDescendants()) do
-        if container.Name == "ItemVault" or container.Name == "VaultItem" then
-            for _, item in ipairs(container:GetDescendants()) do
-                if item:IsA("Model") or item:IsA("BasePart") then
-                    local category = VAULT_ITEM_CATEGORIES[item.Name]
-                    if category then
-                        return category
-                    end
-                end
+    -- The scanned model may itself be the ItemVault/VaultItem container
+    -- (for example: ItemVaults > StunTrapVault > ItemVault > Pod).
+    -- Otherwise, search nested vault containers inside wrapper models.
+    local containers = {}
+    if vault.Name == "ItemVault" or vault.Name == "VaultItem" then
+        containers[1] = vault
+    end
+
+    for _, descendant in ipairs(vault:GetDescendants()) do
+        if descendant.Name == "ItemVault" or descendant.Name == "VaultItem" then
+            containers[#containers + 1] = descendant
+        end
+    end
+
+    for _, container in ipairs(containers) do
+        for _, item in ipairs(container:GetDescendants()) do
+            local category = VAULT_ITEM_CATEGORIES[item.Name]
+            if category then
+                return category
             end
         end
     end
