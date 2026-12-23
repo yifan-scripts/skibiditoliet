@@ -2565,22 +2565,6 @@ spxGui.IgnoreGuiInset = true
 spxGui.DisplayOrder = 1000
 spxGui.Parent = PlayerGui
 
--- Layered glass shadow gives the main window a lifted, dimensional appearance.
-panelShadow = Instance.new("Frame")
-panelShadow.Name = "MainPanelShadow"
-panelShadow.Size = UDim2.fromOffset(874, 574)
-panelShadow.Position = UDim2.new(0.5, -437, 0.5, -271)
-panelShadow.BackgroundColor3 = Color3.fromRGB(5, 4, 10)
-panelShadow.BackgroundTransparency = 0.48
-panelShadow.BorderSizePixel = 0
-panelShadow.Parent = spxGui
-Instance.new("UICorner", panelShadow).CornerRadius = UDim.new(0, 26)
-shadowStroke = Instance.new("UIStroke")
-shadowStroke.Color = Color3.fromRGB(0, 0, 0)
-shadowStroke.Transparency = 0.55
-shadowStroke.Thickness = 9
-shadowStroke.Parent = panelShadow
-
 panel = Instance.new("Frame")
 panel.Name = "MainPanel"
 panel.Size = UDim2.fromOffset(860, 560)
@@ -2590,7 +2574,6 @@ panel.BackgroundTransparency = 0.30
 panel.BorderSizePixel = 0
 panel.Parent = spxGui
 panel.Active = true
-panelShadow.ZIndex = panel.ZIndex - 1
 Instance.new("UICorner", panel).CornerRadius = UDim.new(0, 22)
 
 panelOutline = Instance.new("UIStroke")
@@ -2598,29 +2581,6 @@ panelOutline.Color = SPX_ACCENT
 panelOutline.Transparency = 0.38
 panelOutline.Thickness = 1.15
 panelOutline.Parent = panel
-panelInnerStroke = Instance.new("UIStroke")
-panelInnerStroke.Color = Color3.fromRGB(225, 218, 255)
-panelInnerStroke.Transparency = 0.82
-panelInnerStroke.Thickness = 0.65
-panelInnerStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-panelInnerStroke.Parent = panel
-
-panelSheen = Instance.new("Frame")
-panelSheen.Name = "GlassSheen"
-panelSheen.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
-panelSheen.BackgroundTransparency = 0.94
-panelSheen.BorderSizePixel = 0
-panelSheen.Size = UDim2.new(1, -4, 0, 82)
-panelSheen.Position = UDim2.fromOffset(2, 2)
-panelSheen.Parent = panel
-Instance.new("UICorner", panelSheen).CornerRadius = UDim.new(0, 20)
-panelSheenGradient = Instance.new("UIGradient")
-panelSheenGradient.Rotation = 90
-panelSheenGradient.Transparency = NumberSequence.new({
-    NumberSequenceKeypoint.new(0, 0.12),
-    NumberSequenceKeypoint.new(1, 1)
-})
-panelSheenGradient.Parent = panelSheen
 
 panelGradient = Instance.new("UIGradient")
 panelGradient.Color = ColorSequence.new({
@@ -2790,22 +2750,27 @@ pageSubtitle.TextSize = 10
 pageSubtitle.TextXAlignment = Enum.TextXAlignment.Left
 pageSubtitle.Parent = topBar
 
+minimize = Instance.new("TextButton")
+minimize.Size = UDim2.fromOffset(54, 28)
+minimize.Position = UDim2.new(1, -98, 0, 13)
+minimize.BackgroundColor3 = SPX_CARD
+minimize.Text = "hide"
+minimize.TextColor3 = SPX_TEXT
+minimize.Font = Enum.Font.GothamBold
+minimize.TextSize = 11
+minimize.Parent = topBar
+Instance.new("UICorner", minimize).CornerRadius = UDim.new(0, 8)
+
 unload = Instance.new("TextButton")
-unload.Size = UDim2.fromOffset(34, 34)
-unload.Position = UDim2.new(1, -46, 0, 12)
-unload.BackgroundColor3 = Color3.fromRGB(125, 53, 73)
-unload.BackgroundTransparency = 0.18
+unload.Size = UDim2.fromOffset(30, 30)
+unload.Position = UDim2.new(1, -36, 0, 12)
+unload.BackgroundColor3 = Color3.fromRGB(68, 35, 47)
 unload.Text = "×"
 unload.TextColor3 = SPX_TEXT
 unload.Font = Enum.Font.GothamBold
-unload.TextSize = 20
+unload.TextSize = 18
 unload.Parent = topBar
-Instance.new("UICorner", unload).CornerRadius = UDim.new(1, 0)
-unloadStroke = Instance.new("UIStroke")
-unloadStroke.Color = Color3.fromRGB(255, 190, 205)
-unloadStroke.Transparency = 0.42
-unloadStroke.Thickness = 1.2
-unloadStroke.Parent = unload
+Instance.new("UICorner", unload).CornerRadius = UDim.new(0, 8)
 
 floatingReopen = Instance.new("TextButton")
 floatingReopen.Size = UDim2.fromOffset(52, 52)
@@ -2822,19 +2787,6 @@ floatingStroke = Instance.new("UIStroke")
 floatingStroke.Color = SPX_ACCENT
 floatingStroke.Thickness = 1.5
 floatingStroke.Parent = floatingReopen
-floatingStroke.Transparency = 0.22
-floatingStroke.Thickness = 2
-floatingReopen.BackgroundTransparency = 0.14
-floatingReopen.AutoButtonColor = false
-floatingSheen = Instance.new("Frame")
-floatingSheen.Name = "GlassHighlight"
-floatingSheen.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
-floatingSheen.BackgroundTransparency = 0.86
-floatingSheen.BorderSizePixel = 0
-floatingSheen.Size = UDim2.new(1, -8, 0, 15)
-floatingSheen.Position = UDim2.fromOffset(4, 3)
-floatingSheen.Parent = floatingReopen
-Instance.new("UICorner", floatingSheen).CornerRadius = UDim.new(1, 0)
 
 pageHolder = Instance.new("Frame")
 pageHolder.Position = UDim2.fromOffset(0, 64)
@@ -4589,7 +4541,6 @@ function hidePanel()
         {Position = panelHomePosition + UDim2.fromOffset(0, 20)})
     scaleTween:Play(); positionTween:Play(); positionTween.Completed:Wait()
     panel.Visible = false
-    panelShadow.Visible = false
     panel.Position = panelHomePosition
     panelScale.Scale = 1
     floatingReopen.Visible = true
@@ -4602,7 +4553,6 @@ function showPanel()
     panelAnimating = true
     panelIsOpen = true
     floatingReopen.Visible = true
-    panelShadow.Visible = true
     panel.Visible = true
     panel.Position = panelHomePosition + UDim2.fromOffset(0, 18)
     panelScale.Scale = 0.86
@@ -4614,8 +4564,7 @@ function showPanel()
     scaleTween:Play(); positionTween:Play(); positionTween.Completed:Wait()
     panelAnimating = false
 end
-
-unload.MouseButton1Click:Connect(hidePanel)
+minimize.MouseButton1Click:Connect(hidePanel)
 
 do
     local dragging = false
