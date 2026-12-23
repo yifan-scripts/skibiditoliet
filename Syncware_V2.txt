@@ -3214,6 +3214,11 @@ if pages.Admin then
     addSection("Admin", "Session", "Local session diagnostics only; no shared usage database is available.")
 end
 
+-- Shared color helper must be defined before Overview cards use it.
+function mixColor(a, b, alpha)
+    return a:Lerp(b, math.clamp(alpha, 0, 1))
+end
+
 -- Overview dashboard cards.
 function addInfoCard(titleText, valueText, detailText)
     local card = Instance.new("Frame")
@@ -3222,7 +3227,6 @@ function addInfoCard(titleText, valueText, detailText)
     card.BackgroundTransparency = glassTransparency
     card.BorderSizePixel = 0
     card.Parent = pages.Overview
-    table.insert(glassCardFrames, card)
     table.insert(glassCardFrames, card)
     Instance.new("UICorner", card).CornerRadius = UDim.new(0, 10)
     local t = Instance.new("TextLabel")
@@ -3274,10 +3278,6 @@ addInfoCard("FEATURES", "Independent toggles", "Player, pickup, stand, vault and
 addInfoCard("SUSPECTS", "2 / 3 collection rules", "Provisional at 2 collections; confirmed at 3.")
 
 -- Theme Settings: independent primary and secondary HSV color editors.
-function mixColor(a, b, alpha)
-    return a:Lerp(b, math.clamp(alpha, 0, 1))
-end
-
 function applyThemeColors()
     primaryThemeColor = Color3.fromHSV(primaryHue, primarySaturation, primaryColorBrightness)
     secondaryThemeColor = Color3.fromHSV(secondaryHue, secondarySaturation, secondaryColorBrightness)
