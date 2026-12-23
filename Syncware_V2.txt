@@ -2567,19 +2567,19 @@ spxGui.Parent = PlayerGui
 
 panel = Instance.new("Frame")
 panel.Name = "MainPanel"
-panel.Size = UDim2.fromOffset(690, 485)
-panel.Position = UDim2.new(0.5, -345, 0.5, -242)
+panel.Size = UDim2.fromOffset(860, 560)
+panel.Position = UDim2.new(0.5, -430, 0.5, -280)
 panel.BackgroundColor3 = SPX_BG
-panel.BackgroundTransparency = 0.08
+panel.BackgroundTransparency = 0.30
 panel.BorderSizePixel = 0
 panel.Parent = spxGui
 panel.Active = true
-Instance.new("UICorner", panel).CornerRadius = UDim.new(0, 16)
+Instance.new("UICorner", panel).CornerRadius = UDim.new(0, 22)
 
 panelOutline = Instance.new("UIStroke")
 panelOutline.Color = SPX_ACCENT
-panelOutline.Transparency = 0.25
-panelOutline.Thickness = 1.4
+panelOutline.Transparency = 0.38
+panelOutline.Thickness = 1.15
 panelOutline.Parent = panel
 
 panelGradient = Instance.new("UIGradient")
@@ -2591,10 +2591,10 @@ panelGradient.Rotation = 25
 panelGradient.Parent = panel
 
 sidebar = Instance.new("Frame")
-sidebar.Size = UDim2.new(0, 158, 1, -16)
+sidebar.Size = UDim2.new(0, 190, 1, -16)
 sidebar.Position = UDim2.fromOffset(8, 8)
 sidebar.BackgroundColor3 = Color3.fromRGB(23, 19, 32)
-sidebar.BackgroundTransparency = 0.12
+sidebar.BackgroundTransparency = 0.42
 sidebar.BorderSizePixel = 0
 sidebar.Parent = panel
 Instance.new("UICorner", sidebar).CornerRadius = UDim.new(0, 12)
@@ -2604,9 +2604,9 @@ brand.BackgroundTransparency = 1
 brand.Position = UDim2.fromOffset(14, 13)
 brand.Size = UDim2.new(1, -28, 0, 34)
 brand.Font = Enum.Font.GothamBlack
-brand.Text = "SYNCWARE V2"
+brand.Text = "Syncware V2"
 brand.TextColor3 = SPX_TEXT
-brand.TextSize = 21
+brand.TextSize = 23
 brand.TextXAlignment = Enum.TextXAlignment.Left
 brand.Parent = sidebar
 
@@ -2615,7 +2615,7 @@ brandSub.BackgroundTransparency = 1
 brandSub.Position = UDim2.fromOffset(15, 43)
 brandSub.Size = UDim2.new(1, -30, 0, 18)
 brandSub.Font = Enum.Font.Gotham
-brandSub.Text = "SYNCWARE V2  •  Made by Yifan"
+brandSub.Text = "PLAYER CONTROL HUB"
 brandSub.TextColor3 = SPX_MUTED
 brandSub.TextSize = 9
 brandSub.TextXAlignment = Enum.TextXAlignment.Left
@@ -2623,8 +2623,8 @@ brandSub.Parent = sidebar
 
 navScroll = Instance.new("ScrollingFrame")
 navScroll.Name = "Navigation"
-navScroll.Position = UDim2.fromOffset(7, 72)
-navScroll.Size = UDim2.new(1, -14, 1, -82)
+navScroll.Position = UDim2.fromOffset(7, 78)
+navScroll.Size = UDim2.new(1, -14, 1, -170)
 navScroll.BackgroundTransparency = 1
 navScroll.BorderSizePixel = 0
 navScroll.ScrollBarThickness = 3
@@ -2638,24 +2638,100 @@ navLayout.Padding = UDim.new(0, 5)
 navLayout.SortOrder = Enum.SortOrder.LayoutOrder
 navLayout.Parent = navScroll
 
+-- Player identity footer, styled after the supplied reference.
+profileCard = Instance.new("Frame")
+profileCard.Name = "PlayerProfile"
+profileCard.AnchorPoint = Vector2.new(0, 1)
+profileCard.Position = UDim2.new(0, 7, 1, -8)
+profileCard.Size = UDim2.new(1, -14, 0, 76)
+profileCard.BackgroundColor3 = SPX_CARD
+profileCard.BackgroundTransparency = 0.42
+profileCard.BorderSizePixel = 0
+profileCard.Parent = sidebar
+Instance.new("UICorner", profileCard).CornerRadius = UDim.new(0, 12)
+
+profileAvatar = Instance.new("ImageLabel")
+profileAvatar.Name = "Avatar"
+profileAvatar.BackgroundColor3 = SPX_PANEL
+profileAvatar.BackgroundTransparency = 0.15
+profileAvatar.Position = UDim2.fromOffset(10, 12)
+profileAvatar.Size = UDim2.fromOffset(50, 50)
+profileAvatar.Image = ""
+profileAvatar.Parent = profileCard
+Instance.new("UICorner", profileAvatar).CornerRadius = UDim.new(1, 0)
+profileAvatarStroke = Instance.new("UIStroke")
+profileAvatarStroke.Color = SPX_MUTED
+profileAvatarStroke.Transparency = 0.35
+profileAvatarStroke.Thickness = 1
+profileAvatarStroke.Parent = profileAvatar
+
+profileDisplayName = Instance.new("TextLabel")
+profileDisplayName.BackgroundTransparency = 1
+profileDisplayName.Position = UDim2.fromOffset(70, 16)
+profileDisplayName.Size = UDim2.new(1, -78, 0, 20)
+profileDisplayName.Font = Enum.Font.GothamBold
+profileDisplayName.Text = LocalPlayer.Name == "xSaIvation" and "永远的神" or LocalPlayer.DisplayName
+profileDisplayName.TextColor3 = SPX_TEXT
+profileDisplayName.TextSize = 12
+profileDisplayName.TextXAlignment = Enum.TextXAlignment.Left
+profileDisplayName.TextTruncate = Enum.TextTruncate.AtEnd
+profileDisplayName.Parent = profileCard
+
+profileUsername = Instance.new("TextLabel")
+profileUsername.BackgroundTransparency = 1
+profileUsername.Position = UDim2.fromOffset(70, 38)
+profileUsername.Size = UDim2.new(1, -78, 0, 18)
+profileUsername.Font = Enum.Font.Gotham
+profileUsername.Text = LocalPlayer.Name == "xSaIvation" and "Yifan." or ("@" .. LocalPlayer.Name)
+profileUsername.TextColor3 = SPX_MUTED
+profileUsername.TextSize = 10
+profileUsername.TextXAlignment = Enum.TextXAlignment.Left
+profileUsername.TextTruncate = Enum.TextTruncate.AtEnd
+profileUsername.Parent = profileCard
+
+task.spawn(function()
+    local ok, thumbnail = pcall(function()
+        return Players:GetUserThumbnailAsync(
+            LocalPlayer.UserId,
+            Enum.ThumbnailType.HeadShot,
+            Enum.ThumbnailSize.Size100x100
+        )
+    end)
+    if ok and profileAvatar.Parent then
+        profileAvatar.Image = thumbnail
+    end
+end)
+
 content = Instance.new("Frame")
-content.Position = UDim2.fromOffset(178, 8)
-content.Size = UDim2.new(1, -186, 1, -16)
+content.Position = UDim2.fromOffset(210, 8)
+content.Size = UDim2.new(1, -218, 1, -16)
 content.BackgroundTransparency = 1
 content.Parent = panel
 
 topBar = Instance.new("Frame")
 topBar.Size = UDim2.new(1, 0, 0, 54)
 topBar.BackgroundColor3 = SPX_PANEL
-topBar.BackgroundTransparency = 0.12
+topBar.BackgroundTransparency = 0.42
 topBar.BorderSizePixel = 0
 topBar.Parent = content
 Instance.new("UICorner", topBar).CornerRadius = UDim.new(0, 11)
 
+-- Three small window controls echo the supplied Claude Glass reference.
+for index, dotColor in ipairs({Color3.fromRGB(255, 94, 99), Color3.fromRGB(255, 190, 65), Color3.fromRGB(66, 205, 111)}) do
+    local dot = Instance.new("Frame")
+    dot.Name = "WindowDot" .. index
+    dot.Size = UDim2.fromOffset(10, 10)
+    dot.Position = UDim2.fromOffset(12 + ((index - 1) * 17), 22)
+    dot.BackgroundColor3 = dotColor
+    dot.BorderSizePixel = 0
+    dot.Parent = topBar
+    Instance.new("UICorner", dot).CornerRadius = UDim.new(1, 0)
+end
+
 pageTitle = Instance.new("TextLabel")
 pageTitle.BackgroundTransparency = 1
-pageTitle.Position = UDim2.fromOffset(16, 7)
-pageTitle.Size = UDim2.new(1, -105, 0, 24)
+pageTitle.Position = UDim2.fromOffset(68, 7)
+pageTitle.Size = UDim2.new(1, -157, 0, 24)
 pageTitle.Font = Enum.Font.GothamBold
 pageTitle.Text = "Overview"
 pageTitle.TextColor3 = SPX_TEXT
@@ -2665,8 +2741,8 @@ pageTitle.Parent = topBar
 
 pageSubtitle = Instance.new("TextLabel")
 pageSubtitle.BackgroundTransparency = 1
-pageSubtitle.Position = UDim2.fromOffset(17, 30)
-pageSubtitle.Size = UDim2.new(1, -110, 0, 16)
+pageSubtitle.Position = UDim2.fromOffset(69, 30)
+pageSubtitle.Size = UDim2.new(1, -162, 0, 16)
 pageSubtitle.Font = Enum.Font.Gotham
 pageSubtitle.Text = "Your session at a glance"
 pageSubtitle.TextColor3 = SPX_MUTED
@@ -2675,13 +2751,13 @@ pageSubtitle.TextXAlignment = Enum.TextXAlignment.Left
 pageSubtitle.Parent = topBar
 
 minimize = Instance.new("TextButton")
-minimize.Size = UDim2.fromOffset(30, 30)
-minimize.Position = UDim2.new(1, -72, 0, 12)
+minimize.Size = UDim2.fromOffset(54, 28)
+minimize.Position = UDim2.new(1, -98, 0, 13)
 minimize.BackgroundColor3 = SPX_CARD
-minimize.Text = "–"
+minimize.Text = "hide"
 minimize.TextColor3 = SPX_TEXT
 minimize.Font = Enum.Font.GothamBold
-minimize.TextSize = 20
+minimize.TextSize = 11
 minimize.Parent = topBar
 Instance.new("UICorner", minimize).CornerRadius = UDim.new(0, 8)
 
@@ -2697,14 +2773,14 @@ unload.Parent = topBar
 Instance.new("UICorner", unload).CornerRadius = UDim.new(0, 8)
 
 floatingReopen = Instance.new("TextButton")
-floatingReopen.Size = UDim2.fromOffset(54, 54)
+floatingReopen.Size = UDim2.fromOffset(52, 52)
 floatingReopen.Position = UDim2.new(0, 18, 0.5, -27)
 floatingReopen.BackgroundColor3 = Color3.fromRGB(49, 34, 73)
 floatingReopen.Text = "S"
 floatingReopen.TextColor3 = SPX_TEXT
 floatingReopen.Font = Enum.Font.GothamBlack
 floatingReopen.TextSize = 24
-floatingReopen.Visible = false
+floatingReopen.Visible = true
 floatingReopen.Parent = spxGui
 Instance.new("UICorner", floatingReopen).CornerRadius = UDim.new(0, 16)
 floatingStroke = Instance.new("UIStroke")
@@ -3536,12 +3612,18 @@ VAULTED_GUN_SKIN_IDS = {
     Hellfire = true,
     Frosty = true,
 }
+LEVEL_ROAD_GUN_SKIN_IDS = {
+    Learner = true, Blacktop = true, HotRod = true, NightDrive = true,
+    FullTank = true, BigRig = true, Dragster = true, Vacancy = true,
+    GrandTourer = true, Kustom = true, Chrome = true, Patrol = true,
+    Rally = true, FinishLine = true,
+}
 REGULAR_GUN_SKIN_ORDER = {}
 VAULTED_GUN_SKIN_ORDER = {}
 for _, skinId in ipairs(GUN_SKIN_ORDER) do
     if VAULTED_GUN_SKIN_IDS[skinId] then
         table.insert(VAULTED_GUN_SKIN_ORDER, skinId)
-    else
+    elseif not LEVEL_ROAD_GUN_SKIN_IDS[skinId] then
         table.insert(REGULAR_GUN_SKIN_ORDER, skinId)
     end
 end
@@ -3662,7 +3744,38 @@ for _, skinId in ipairs(REGULAR_GUN_SKIN_ORDER) do
     skinButtons[skinId] = button
 end
 
-addSection("Skin Changer", "Exclusives", "Vaulted pistol finishes, kept separate from the regular catalog.")
+-- Level Road finishes are presented in the exact progression order requested.
+-- Catalog IDs retain the game's spelling while the display labels follow the requested names.
+LEVEL_ROAD_GUN_SKINS = {
+    {"Learner", "Learner"},
+    {"Blacktop", "Blacktop"},
+    {"HotRod", "Hot Rod"},
+    {"NightDrive", "Night Drive"},
+    {"FullTank", "Full Tank"},
+    {"BigRig", "Big Rig"},
+    {"Dragster", "Draster"},
+    {"Vacancy", "Vanacy"},
+    {"GrandTourer", "Grand Tourer"},
+    {"Kustom", "Kustom"},
+    {"Chrome", "Chrome"},
+    {"Patrol", "Patrol"},
+    {"Rally", "Rally"},
+    {"FinishLine", "Finish Line"},
+}
+addSection("Skin Changer", "Level Road", "Gun finishes arranged in the requested progression order.")
+for _, entry in ipairs(LEVEL_ROAD_GUN_SKINS) do
+    local skinId = entry[1]
+    local displayLabel = entry[2]
+    local skin = GUN_SKIN_TESTS[skinId]
+    if skin then
+        local button = addActionButton("Skin Changer", displayLabel .. " • " .. skin.rarity, function()
+            selectGunSkin(skinId)
+        end)
+        skinButtons[skinId] = button
+    end
+end
+
+addSection("Skin Changer", "Dev Exclusive", "Vaulted developer-exclusive pistol finishes, kept separate from the regular catalog.")
 for _, skinId in ipairs(VAULTED_GUN_SKIN_ORDER) do
     local skin = GUN_SKIN_TESTS[skinId]
     local button = addActionButton("Skin Changer", skin.label .. " • " .. skin.rarity, function()
@@ -3946,7 +4059,9 @@ lastChatCommandAt = 0
 function handleSyncwareChatMessage(messageText)
     if type(messageText) ~= "string" then return end
     local command = string.lower((messageText:gsub("^%s+", ""):gsub("%s+$", "")))
-    if command ~= ";rejoin" and command ~= ";serverhop" and command ~= ";reset" then
+    if command ~= ";rejoin" and command ~= ";rj"
+        and command ~= ";serverhop" and command ~= ";sh"
+        and command ~= ";reset" then
         return
     end
 
@@ -3957,11 +4072,11 @@ function handleSyncwareChatMessage(messageText)
     lastChatCommandText = command
     lastChatCommandAt = now
 
-    if command == ";rejoin" then
+    if command == ";rejoin" or command == ";rj" then
         beginTeleport(rejoinButton, "Rejoining", function()
             TeleportService:TeleportToPlaceInstance(game.PlaceId, game.JobId, LocalPlayer)
         end)
-    elseif command == ";serverhop" then
+    elseif command == ";serverhop" or command == ";sh" then
         beginTeleport(serverHopButton, "Finding another server", function()
             TeleportService:Teleport(game.PlaceId, LocalPlayer)
         end)
@@ -4429,17 +4544,15 @@ function hidePanel()
     panel.Position = panelHomePosition
     panelScale.Scale = 1
     floatingReopen.Visible = true
-    floatingReopen.BackgroundTransparency = 1
-    floatingReopen.TextTransparency = 1
-    TweenService:Create(floatingReopen, TweenInfo.new(0.22, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-        {BackgroundTransparency = 0, TextTransparency = 0}):Play()
+    floatingReopen.BackgroundTransparency = 0.18
+    floatingReopen.TextTransparency = 0
     panelAnimating = false
 end
 function showPanel()
     if panelAnimating or panelIsOpen then return end
     panelAnimating = true
     panelIsOpen = true
-    floatingReopen.Visible = false
+    floatingReopen.Visible = true
     panel.Visible = true
     panel.Position = panelHomePosition + UDim2.fromOffset(0, 18)
     panelScale.Scale = 0.86
@@ -4459,6 +4572,7 @@ do
     local startPosition = nil
     local activeInputType = nil
     local moved = false
+    floatingDragMoved = false
     local DRAG_THRESHOLD = 7
 
     floatingReopen.InputBegan:Connect(function(input)
@@ -4494,6 +4608,7 @@ do
         end
 
         if moved then
+            floatingDragMoved = true
             floatingReopen.Position = UDim2.new(
                 startPosition.X.Scale,
                 startPosition.X.Offset + delta.X,
@@ -4514,7 +4629,7 @@ do
             dragging = false
 
             if not moved then
-                showPanel()
+                if panelIsOpen then hidePanel() else showPanel() end
             end
 
             dragStart = nil
