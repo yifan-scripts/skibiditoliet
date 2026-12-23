@@ -2535,7 +2535,7 @@ function saveSettings()
     settingStore.GlassTransparency = glassTransparency
     settingStore.GlassBlur = glassBlur
     settingStore.GlassBorderOpacity = glassBorderOpacity
-    settingStore.GunSkin = selectedGunSkin or "Standard"
+    settingStore.GunSkin = selectedGunSkin or "Reset"
     pcall(function()
         if type(getgenv) == "function" then
             getgenv().__SYNCWARE_V2_SETTINGS = settingStore
@@ -3405,24 +3405,138 @@ function addActionButton(pageName, label, callback, danger)
 end
 
 --==================================================
--- LOCAL SKIN CHANGER (SUPPORTED VIEWMODEL ATTRIBUTES)
+-- LOCAL SKIN CHANGER (CATALOG-COMPLETE VIEWMODEL SELECTION)
 --==================================================
--- The first test uses the game's catalogued Finish Line pistol viewmodel.
--- Only the local Tool instance's ownViewModel/SkinOwner attributes are set;
--- no remotes are fired and no server-owned inventory/equipment is changed.
+-- Catalog data is transcribed from the supplied LobbyMenuConfig:
+-- pistol entries from CATALOG.GunSkin plus vaulted entries with a pistol Tool.
+-- Non-pistol vaulted entries are intentionally excluded.
+-- The local ownViewModel/SkinOwner application path is preserved.
 GUN_SKIN_TESTS = {
-    Standard = {label = "Standard", viewModel = nil},
-    FinishLine = {label = "Finish Line", viewModel = "Pistol_finishline"}
+    Batty = {label = "Batty", rarity = "Common", viewModel = "Pistol_batty" },
+    BlackCat = {label = "Black Cat", rarity = "Common", viewModel = "Pistol_blackcat" },
+    Blacktop = {label = "Blacktop", rarity = "Common", viewModel = "Pistol_blacktop" },
+    Boo = {label = "Boo", rarity = "Common", viewModel = "Pistol_boo" },
+    CandyCorn = {label = "Candy Corn", rarity = "Common", viewModel = "Pistol_candycorn" },
+    Chrome = {label = "Chrome", rarity = "Common", viewModel = "Pistol_chrome" },
+    Cobweb = {label = "Cobweb", rarity = "Common", viewModel = "Pistol_cobweb" },
+    Cookie = {label = "Cookie", rarity = "Common", viewModel = "Pistol_cookie" },
+    Deagle = {label = "Desert Eagle", rarity = "Common", viewModel = "Pistol_deagle" },
+    DeagleFade = {label = "Desert Eagle Fade", rarity = "Common", viewModel = "Pistol_deaglefade" },
+    Donut = {label = "Donut", rarity = "Common", viewModel = "Pistol_donut" },
+    Exit = {label = "Exit", rarity = "Common", viewModel = "Pistol_exit" },
+    Filigree = {label = "Filigree", rarity = "Common", viewModel = "Pistol_filigree" },
+    FoodStickers = {label = "Food Stickers", rarity = "Common", viewModel = "Pistol_foodstickers" },
+    GrandTourer = {label = "Grand Tourer", rarity = "Common", viewModel = "Pistol_grandtourer" },
+    Hearts = {label = "Hearts", rarity = "Common", viewModel = "Pistol_hearts" },
+    Heritage = {label = "Heritage", rarity = "Common", viewModel = "Pistol_heritage" },
+    HotRod = {label = "Hot Rod", rarity = "Common", viewModel = "Pistol_hotrod" },
+    Kryptek = {label = "Kryptek Snow", rarity = "Common", viewModel = "Pistol_kryptek" },
+    Kustom = {label = "Kustom", rarity = "Common", viewModel = "Pistol_kustom" },
+    Learner = {label = "Learner", rarity = "Common", viewModel = "Pistol_learner" },
+    Mint = {label = "Mint", rarity = "Common", viewModel = "Pistol_mint" },
+    Camo = {label = "Multicam", rarity = "Common", viewModel = "Pistol_camo" },
+    Mummy = {label = "Mummy", rarity = "Common", viewModel = "Pistol_mummy" },
+    NightDrive = {label = "Night Drive", rarity = "Common", viewModel = "Pistol_nightdrive" },
+    PinkCamo = {label = "Pink Camo", rarity = "Common", viewModel = "Pistol_pinkcamo" },
+    PinkGlitter = {label = "Pink Glitter", rarity = "Common", viewModel = "Pistol_pinkglitter" },
+    Pizza = {label = "Pizza", rarity = "Common", viewModel = "Pistol_pizza" },
+    Playtesters = {label = "Playtesters", rarity = "Common", viewModel = "Pistol_playtesters" },
+    Spiky = {label = "Spiky", rarity = "Common", viewModel = "Pistol_spiky" },
+    Taxi = {label = "Taxi", rarity = "Common", viewModel = "Pistol_taxi" },
+    Tiger = {label = "Tiger Stripe", rarity = "Common", viewModel = "Pistol_tiger" },
+    Toybox = {label = "Toybox", rarity = "Common", viewModel = "Pistol_toybox" },
+    TrafficCone = {label = "Traffic Cone", rarity = "Common", viewModel = "Pistol_trafficcone" },
+    Woodland = {label = "Woodland", rarity = "Common", viewModel = "Pistol_woodland" },
+    CandyCane = {label = "Candy Cane", rarity = "Rare", viewModel = "Pistol_candycane" },
+    Clockwork = {label = "Clockwork", rarity = "Rare", viewModel = "Pistol_clockwork" },
+    Fade = {label = "Fade", rarity = "Rare", viewModel = "Pistol_fade" },
+    Medic = {label = "Field Medic", rarity = "Rare", viewModel = "Pistol_medic" },
+    Frosty = {label = "Frosty", rarity = "Rare", viewModel = "Pistol_frosty" },
+    FullTank = {label = "Full Tank", rarity = "Rare", viewModel = "Pistol_fulltank" },
+    Gingerbread = {label = "Gingerbread", rarity = "Rare", viewModel = "Pistol_gingerbread" },
+    Hazard = {label = "Hazard", rarity = "Rare", viewModel = "Pistol_hazard" },
+    Ketchup = {label = "Ketchup Bottle", rarity = "Rare", viewModel = "Pistol_ketchup" },
+    Kringle = {label = "Kris Kringle", rarity = "Rare", viewModel = "Pistol_kringle" },
+    Mustard = {label = "Mustard Bottle", rarity = "Rare", viewModel = "Pistol_mustard" },
+    Patrol = {label = "Patrol", rarity = "Rare", viewModel = "Pistol_patrol" },
+    GiftWrap = {label = "Present Wrap", rarity = "Rare", viewModel = "Pistol_giftwrap" },
+    Rally = {label = "Rally", rarity = "Rare", viewModel = "Pistol_rally" },
+    Reanimator = {label = "Reanimator", rarity = "Rare", viewModel = "Pistol_reanimator" },
+    Ronin = {label = "Ronin", rarity = "Rare", viewModel = "Pistol_ronin" },
+    Rudolph = {label = "Rudolph", rarity = "Rare", viewModel = "Pistol_rudolph" },
+    Scarecrow = {label = "Scarecrow", rarity = "Rare", viewModel = "Pistol_scarecrow" },
+    Scrapper = {label = "Scrapper", rarity = "Rare", viewModel = "Pistol_scrapper" },
+    TangledLights = {label = "Tangled Lights", rarity = "Rare", viewModel = "Pistol_tangledlights" },
+    Sweater = {label = "Ugly Sweater", rarity = "Rare", viewModel = "Pistol_sweater" },
+    Undertaker = {label = "Undertaker", rarity = "Rare", viewModel = "Pistol_undertaker" },
+    Werewolf = {label = "Werewolf", rarity = "Rare", viewModel = "Pistol_werewolf" },
+    BigRig = {label = "Big Rig", rarity = "Epic", viewModel = "Pistol_bigrig" },
+    Cryo = {label = "Cryo", rarity = "Epic", viewModel = "Pistol_cryo" },
+    Dragster = {label = "Dragster", rarity = "Epic", viewModel = "Pistol_dragster" },
+    FinishLine = {label = "Finish Line", rarity = "Epic", viewModel = "Pistol_finishline" },
+    GrapeSoda = {label = "Grape Soda", rarity = "Epic", viewModel = "Pistol_grapesoda" },
+    Ion = {label = "ION-7", rarity = "Epic", viewModel = "Pistol_ion" },
+    Leaves = {label = "Leaves", rarity = "Epic", viewModel = "Pistol_leaves" },
+    Nutcracker = {label = "Nutcracker", rarity = "Epic", viewModel = "Pistol_nutcracker" },
+    Operator = {label = "Operator", rarity = "Epic", viewModel = "Pistol_operator" },
+    OrangeSoda = {label = "Orange Soda", rarity = "Epic", viewModel = "Pistol_orangesoda" },
+    Outbreak = {label = "Outbreak", rarity = "Epic", viewModel = "Pistol_outbreak" },
+    Peppermint = {label = "Peppermint", rarity = "Epic", viewModel = "Pistol_peppermint" },
+    Holly = {label = "Poinsettia", rarity = "Epic", viewModel = "Pistol_holly" },
+    PresentWrap = {label = "Present Wrap", rarity = "Epic", viewModel = "Pistol_presentwrap" },
+    Sakura = {label = "Sakura", rarity = "Epic", viewModel = "Pistol_sakura" },
+    Silencer = {label = "Silencer", rarity = "Epic", viewModel = "Pistol_silencer" },
+    FirstSnow = {label = "Snowy Tree", rarity = "Epic", viewModel = "Pistol_firstsnow" },
+    SnowyTree = {label = "Snowy Tree", rarity = "Epic", viewModel = "Pistol_snowytree" },
+    Vacancy = {label = "Vacancy", rarity = "Epic", viewModel = "Pistol_vacancy" },
+    Viper = {label = "Viper", rarity = "Epic", viewModel = "Pistol_viper" },
+    Water = {label = "Water", rarity = "Epic", viewModel = "Pistol_water" },
+    Banana = {label = "Banana", rarity = "Legendary", viewModel = "Pistol_banana" },
+    Burrito = {label = "Burrito", rarity = "Legendary", viewModel = "Pistol_burrito" },
+    Inferno = {label = "Gonfire", rarity = "Legendary", viewModel = "Pistol_inferno" },
+    Kinship = {label = "Kinship", rarity = "Legendary", viewModel = "Pistol_kinship" },
+    Leviathan = {label = "Leviathan", rarity = "Legendary", viewModel = "Pistol_leviathan" },
+    Tannenbaum = {label = "O Tannenbaum", rarity = "Legendary", viewModel = "Pistol_tannenbaum" },
+    SnowGlobe = {label = "Snow Globe", rarity = "Legendary", viewModel = "Pistol_snowglobe" },
+    Sovereign = {label = "Sovereign", rarity = "Legendary", viewModel = "Pistol_sovereign" },
+    Tempest = {label = "Tempest", rarity = "Legendary", viewModel = "Pistol_tempest" },
+    Vampire = {label = "Vampire", rarity = "Legendary", viewModel = "Pistol_vampire" },
+    Void = {label = "Void", rarity = "Legendary", viewModel = "Pistol_void" },
+    Witch = {label = "Witch", rarity = "Legendary", viewModel = "Pistol_witch" },
+    Zephyr = {label = "Zephyr", rarity = "Legendary", viewModel = "Pistol_zephyr" },
+    Abyss = {label = "Abyss", rarity = "Mythic", viewModel = "Pistol_abyss" },
+    Candy = {label = "Candy", rarity = "Mythic", viewModel = "Pistol_candy" },
+    Carousel = {label = "Carousel", rarity = "Mythic", viewModel = "Pistol_carousel" },
+    Catnap = {label = "Catnap", rarity = "Mythic", viewModel = "Pistol_catnap" },
+    Cosmic = {label = "Cosmiclu", rarity = "Mythic", viewModel = "Pistol_cosmic" },
+    Fish = {label = "Fish", rarity = "Mythic", viewModel = "Pistol_fish" },
+    Hellfire = {label = "Hellfire", rarity = "Mythic", viewModel = "Pistol_hellfire" },
+    Krampus = {label = "Krampus", rarity = "Mythic", viewModel = "Pistol_krampus" },
+    MoonJelly = {label = "Moon Jelly", rarity = "Mythic", viewModel = "Pistol_moonjelly" },
+    Phantom = {label = "Phantom", rarity = "Mythic", viewModel = "Pistol_phantom" },
+    Prismatic = {label = "Prismatic", rarity = "Mythic", viewModel = "Pistol_prismatic" },
+    PumpkinKing = {label = "Pumpkin King", rarity = "Mythic", viewModel = "Pistol_pumpkinking" },
+    Seraph = {label = "Seraph", rarity = "Mythic", viewModel = "Pistol_seraph" },
+    SpecimenZero = {label = "Specimen Zero", rarity = "Mythic", viewModel = "Pistol_specimenzero" },
+    Starbearer = {label = "Starbearer", rarity = "Mythic", viewModel = "Pistol_starbearer" },
 }
-selectedGunSkin = settingStore.GunSkin == "FinishLine" and "FinishLine" or "Standard"
+GUN_SKIN_ORDER = {"Batty", "BlackCat", "Blacktop", "Boo", "CandyCorn", "Chrome", "Cobweb", "Cookie", "Deagle", "DeagleFade", "Donut", "Exit", "Filigree", "FoodStickers", "GrandTourer", "Hearts", "Heritage", "HotRod", "Kryptek", "Kustom", "Learner", "Mint", "Camo", "Mummy", "NightDrive", "PinkCamo", "PinkGlitter", "Pizza", "Playtesters", "Spiky", "Taxi", "Tiger", "Toybox", "TrafficCone", "Woodland", "CandyCane", "Clockwork", "Fade", "Medic", "Frosty", "FullTank", "Gingerbread", "Hazard", "Ketchup", "Kringle", "Mustard", "Patrol", "GiftWrap", "Rally", "Reanimator", "Ronin", "Rudolph", "Scarecrow", "Scrapper", "TangledLights", "Sweater", "Undertaker", "Werewolf", "BigRig", "Cryo", "Dragster", "FinishLine", "GrapeSoda", "Ion", "Leaves", "Nutcracker", "Operator", "OrangeSoda", "Outbreak", "Peppermint", "Holly", "PresentWrap", "Sakura", "Silencer", "FirstSnow", "SnowyTree", "Vacancy", "Viper", "Water", "Banana", "Burrito", "Inferno", "Kinship", "Leviathan", "Tannenbaum", "SnowGlobe", "Sovereign", "Tempest", "Vampire", "Void", "Witch", "Zephyr", "Abyss", "Candy", "Carousel", "Catnap", "Cosmic", "Fish", "Hellfire", "Krampus", "MoonJelly", "Phantom", "Prismatic", "PumpkinKing", "Seraph", "SpecimenZero", "Starbearer"}
+selectedGunSkin = GUN_SKIN_TESTS[settingStore.GunSkin] and settingStore.GunSkin or "Reset"
 originalSkinAttributes = setmetatable({}, {__mode = "k"})
 skinToolConnections = {}
 skinStatusLabel = nil
+skinButtons = {}
+SUPPORTED_PISTOL_TOOL_NAMES = {Pistol = true}
+for _, skin in pairs(GUN_SKIN_TESTS) do
+    if skin.viewModel then
+        SUPPORTED_PISTOL_TOOL_NAMES[skin.viewModel] = true
+    end
+end
 
 function isSupportedPistolTool(instance)
     return instance
         and instance:IsA("Tool")
-        and (instance.Name == "Pistol" or instance.Name == "Pistol_finishline")
+        and SUPPORTED_PISTOL_TOOL_NAMES[instance.Name] == true
 end
 
 function applySelectedSkinToTool(tool)
@@ -3460,9 +3574,25 @@ function refreshLocalSkinTools()
     end
 end
 
-function updateSkinStatus(message)
-    if skinStatusLabel and skinStatusLabel.Parent then
-        skinStatusLabel.Text = message
+function updateSkinStatus()
+    if not skinStatusLabel or not skinStatusLabel.Parent then return end
+    local skin = GUN_SKIN_TESTS[selectedGunSkin]
+    if skin then
+        skinStatusLabel.Text = "Selected: " .. skin.label .. " • " .. skin.rarity
+    else
+        skinStatusLabel.Text = "Selected: Reset • Original equipped skin restored"
+    end
+end
+
+function updateSkinButtonStates()
+    for skinId, button in pairs(skinButtons) do
+        if button and button.Parent then
+            local selected = selectedGunSkin == skinId
+            button.BackgroundColor3 = selected
+                and mixColor(SPX_CARD, SPX_ACCENT, 0.32)
+                or mixColor(SPX_CARD, SPX_ACCENT, 0.08)
+            button.TextColor3 = selected and SPX_TEXT or SPX_MUTED
+        end
     end
 end
 
@@ -3471,36 +3601,43 @@ function selectGunSkin(skinId)
     selectedGunSkin = skinId
     refreshLocalSkinTools()
     saveSettings()
-    if skinId == "FinishLine" then
-        updateSkinStatus("Selected: Finish Line. It applies when your supported Pistol tool is present.")
-    else
-        updateSkinStatus("Selected: Standard. The original pistol viewmodel is restored.")
-    end
+    updateSkinStatus()
+    updateSkinButtonStates()
 end
 
-addSection("Skin Changer", "Gun Skins", "First compatibility test: Finish Line. Changes are local to your client.")
+function resetGunSkin()
+    selectedGunSkin = "Reset"
+    refreshLocalSkinTools()
+    saveSettings()
+    updateSkinStatus()
+    updateSkinButtonStates()
+end
+
+addSection("Skin Changer", "Gun Skins", "Catalog pistol finishes, including Mythic and vaulted entries. Changes are local to your client.")
 skinStatusLabel = Instance.new("TextLabel")
 skinStatusLabel.Name = "SkinChangerStatus"
-skinStatusLabel.Size = UDim2.new(1, -4, 0, 42)
+skinStatusLabel.Size = UDim2.new(1, -4, 0, 38)
 skinStatusLabel.BackgroundColor3 = SPX_CARD
 skinStatusLabel.BackgroundTransparency = glassTransparency
 skinStatusLabel.BorderSizePixel = 0
-skinStatusLabel.Text = selectedGunSkin == "FinishLine"
-    and "Selected: Finish Line. It applies when your supported Pistol tool is present."
-    or "Selected: Standard. Choose Finish Line to test the supported pistol viewmodel."
 skinStatusLabel.TextColor3 = SPX_MUTED
-skinStatusLabel.TextSize = 10
+skinStatusLabel.TextSize = 11
 skinStatusLabel.TextWrapped = true
 skinStatusLabel.Font = Enum.Font.Gotham
 skinStatusLabel.Parent = pages["Skin Changer"]
 table.insert(glassCardFrames, skinStatusLabel)
 Instance.new("UICorner", skinStatusLabel).CornerRadius = UDim.new(0, 8)
-addActionButton("Skin Changer", "Finish Line", function()
-    selectGunSkin("FinishLine")
-end)
-addActionButton("Skin Changer", "Standard (Reset)", function()
-    selectGunSkin("Standard")
-end)
+
+resetSkinButton = addActionButton("Skin Changer", "Reset to Original Equipped Skin", resetGunSkin, true)
+for _, skinId in ipairs(GUN_SKIN_ORDER) do
+    local skin = GUN_SKIN_TESTS[skinId]
+    local button = addActionButton("Skin Changer", skin.label .. " • " .. skin.rarity, function()
+        selectGunSkin(skinId)
+    end)
+    skinButtons[skinId] = button
+end
+updateSkinStatus()
+updateSkinButtonStates()
 
 function watchSkinToolContainer(container)
     if not container or skinToolConnections[container] then return end
@@ -3584,6 +3721,72 @@ TeleportService.TeleportInitFailed:Connect(function(player, result, message)
     end
     warn("[Syncware V2] Teleport failed: " .. tostring(message or result))
 end)
+
+--==================================================
+-- SEMICOLON CHAT COMMANDS
+--==================================================
+-- Commands reuse the same teleport handlers as the Settings buttons.
+-- Both chat systems are observed for compatibility; duplicate delivery is
+-- suppressed so one message cannot trigger an action twice.
+lastChatCommandText = nil
+lastChatCommandAt = 0
+
+function handleSyncwareChatMessage(messageText)
+    if type(messageText) ~= "string" then return end
+    local command = string.lower((messageText:gsub("^%s+", ""):gsub("%s+$", "")))
+    if command ~= ";rejoin" and command ~= ";serverhop" and command ~= ";reset" then
+        return
+    end
+
+    local now = os.clock()
+    if command == lastChatCommandText and (now - lastChatCommandAt) < 0.8 then
+        return
+    end
+    lastChatCommandText = command
+    lastChatCommandAt = now
+
+    if command == ";rejoin" then
+        beginTeleport(rejoinButton, "Rejoining", function()
+            TeleportService:TeleportToPlaceInstance(game.PlaceId, game.JobId, LocalPlayer)
+        end)
+    elseif command == ";serverhop" then
+        beginTeleport(serverHopButton, "Finding another server", function()
+            TeleportService:Teleport(game.PlaceId, LocalPlayer)
+        end)
+    elseif command == ";reset" then
+        local character = LocalPlayer.Character
+        local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+        if not humanoid or humanoid.Health <= 0 then
+            warn("[Syncware V2] Reset unavailable: no living character was found.")
+            return
+        end
+
+        -- Request the normal Humanoid dead state locally. The experience's
+        -- server remains authoritative and may reject/override this request.
+        local ok, err = pcall(function()
+            humanoid:ChangeState(Enum.HumanoidStateType.Dead)
+        end)
+        if not ok then
+            warn("[Syncware V2] Reset request failed: " .. tostring(err))
+        end
+    end
+end
+
+-- Legacy chat compatibility.
+LocalPlayer.Chatted:Connect(handleSyncwareChatMessage)
+
+-- New TextChatService compatibility.
+do
+    local textChatService = game:GetService("TextChatService")
+    if textChatService then
+        textChatService.MessageReceived:Connect(function(message)
+            local source = message.TextSource
+            if source and source.UserId == LocalPlayer.UserId then
+                handleSyncwareChatMessage(message.Text)
+            end
+        end)
+    end
+end
 addActionButton("Settings", "Reset settings", function()
     for key in pairs(enabled) do
         enabled[key] = false
