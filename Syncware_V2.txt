@@ -2329,7 +2329,6 @@ SPX_PANEL = Color3.fromRGB(27, 23, 37)
 SPX_CARD = Color3.fromRGB(35, 29, 48)
 SPX_TEXT = Color3.fromRGB(244, 240, 250)
 SPX_MUTED = Color3.fromRGB(163, 151, 181)
-
 HttpService = game:GetService("HttpService")
 SETTINGS_FILE = "SyncwareV2_Settings.json"
 settingStore = {}
@@ -2355,6 +2354,18 @@ end)
 for key, value in pairs(settingStore) do
     if enabled[key] ~= nil and type(value) == "boolean" then enabled[key] = value end
 end
+
+themeSliderFills = {}
+glassCardFrames = {}
+primaryHue = type(settingStore and settingStore.PrimaryHue) == "number" and math.clamp(settingStore.PrimaryHue, 0, 1) or 0.73
+primarySaturation = type(settingStore and settingStore.PrimarySaturation) == "number" and math.clamp(settingStore.PrimarySaturation, 0, 1) or 0.58
+primaryColorBrightness = type(settingStore and settingStore.PrimaryBrightness) == "number" and math.clamp(settingStore.PrimaryBrightness, 0, 1) or 0.96
+secondaryHue = type(settingStore and settingStore.SecondaryHue) == "number" and math.clamp(settingStore.SecondaryHue, 0, 1) or 0.50
+secondarySaturation = type(settingStore and settingStore.SecondarySaturation) == "number" and math.clamp(settingStore.SecondarySaturation, 0, 1) or 0.58
+secondaryColorBrightness = type(settingStore and settingStore.SecondaryBrightness) == "number" and math.clamp(settingStore.SecondaryBrightness, 0, 1) or 0.82
+glassTransparency = type(settingStore and settingStore.GlassTransparency) == "number" and math.clamp(settingStore.GlassTransparency, 0.05, 0.75) or 0.22
+glassBlur = type(settingStore and settingStore.GlassBlur) == "number" and math.clamp(settingStore.GlassBlur, 0, 24) or 0
+glassBorderOpacity = type(settingStore and settingStore.GlassBorderOpacity) == "number" and math.clamp(settingStore.GlassBorderOpacity, 0, 1) or 0.25
 
 Lighting = game:GetService("Lighting")
 TeleportService = game:GetService("TeleportService")
@@ -2515,6 +2526,16 @@ function saveSettings()
     settingStore.AtmosphereGlare = currentGlare or settingStore.AtmosphereGlare
     settingStore.AtmosphereOffset = currentOffset or settingStore.AtmosphereOffset
     settingStore.NoFog = noFogEnabled == true
+    settingStore.PrimaryHue = primaryHue
+    settingStore.PrimarySaturation = primarySaturation
+    settingStore.PrimaryBrightness = primaryColorBrightness
+    settingStore.SecondaryHue = secondaryHue
+    settingStore.SecondarySaturation = secondarySaturation
+    settingStore.SecondaryBrightness = secondaryColorBrightness
+    settingStore.GlassTransparency = glassTransparency
+    settingStore.GlassBlur = glassBlur
+    settingStore.GlassBorderOpacity = glassBorderOpacity
+    settingStore.GunSkin = selectedGunSkin or "Standard"
     pcall(function()
         if type(getgenv) == "function" then
             getgenv().__SYNCWARE_V2_SETTINGS = settingStore
@@ -2703,13 +2724,14 @@ activePage = nil
 tabInfo = {
     {"Overview", "⌂", "Session overview and quick status"},
     {"Players", "◎", "Player ESP and suspect detection"},
+    {"Skin Changer", "◈", "Local cosmetic viewmodel testing"},
     {"Items", "▣", "Pickups and map objects"},
     {"World", "◇", "Map and world information"},
     {"Stands", "✧", "Individual item stand ESP"},
     {"Vaults", "⬡", "ItemVault and ClawVault ESP"},
     {"Notifications", "◌", "Notification preferences"},
-    {"Appearance", "◐", "Customize the interface"},
-    {"Settings", "⚙", "Preferences and cleanup"},
+    {"Privacy", "◉", "Streamer and username privacy"},
+    {"Settings", "⚙", "Theme settings and preferences"},
     {"Credits", "ⓘ", "About Syncware"}
 }
 if LocalPlayer.UserId == OWNER_USER_ID then
@@ -2773,7 +2795,7 @@ for _, info in ipairs(tabInfo) do
         pageSubtitle.Text = description
         for tabName, nav in pairs(navButtons) do
             nav.BackgroundTransparency = tabName == name and 0 or 1
-            nav.BackgroundColor3 = tabName == name and Color3.fromRGB(57, 39, 82) or SPX_CARD
+            nav.BackgroundColor3 = tabName == name and SPX_ACCENT or SPX_CARD
             nav.TextColor3 = tabName == name and SPX_TEXT or SPX_MUTED
         end
     end)
@@ -2815,9 +2837,10 @@ function addToggle(pageName, key, label, description, previewColor)
     local card = Instance.new("Frame")
     card.Size = UDim2.new(1, -4, 0, previewColor and 72 or (description and 57 or 45))
     card.BackgroundColor3 = SPX_CARD
-    card.BackgroundTransparency = 0.08
+    card.BackgroundTransparency = glassTransparency
     card.BorderSizePixel = 0
     card.Parent = pages[pageName]
+    table.insert(glassCardFrames, card)
     Instance.new("UICorner", card).CornerRadius = UDim.new(0, 9)
 
     local title = Instance.new("TextLabel")
@@ -2954,19 +2977,22 @@ addSection("Notifications", "Notification controls", "Disabling alerts does not 
 addToggle("Notifications", "BloodNotifications", "Blood Bag Notifications")
 addToggle("Notifications", "HatchNotifications", "Hatch Spawn Notifications", "Uses the existing blood-bag notification sound.")
 addSection("World", "Map status", "Supported maps are scanned for enabled features.")
-addSection("Settings", "Preferences", "Settings save to executor storage when supported; otherwise session memory is used.")
-addSection("Settings", "Board privacy", "Changes names displayed on your local match board only.")
-addToggle("Settings", "StreamMode", "Stream Mode", "Randomizes every player's board name with a unique alias.")
-addToggle("Settings", "HideUsername", "Hide Username", "Randomizes only your own board name; everyone else stays unchanged.")
+addSection("Settings", "Theme Settings", "Customize the primary and secondary colors used throughout Syncware.")
+addSection("Privacy", "Privacy Controls", "These options affect names displayed on your local match board.")
+addToggle("Privacy", "StreamMode", "Streamer Mode", "Randomizes every player's board name with a unique alias.")
+addToggle("Privacy", "HideUsername", "Hide Username", "Randomizes only your own board name; everyone else stays unchanged.")
+addSection("Settings", "General Settings", "Settings save automatically when supported; manual saving is also available.")
 
 -- Client-local lighting controls. Settings are re-applied after game phase changes.
 applyLightingSettings()
-function addValueSlider(pageName, labelText, minimum, maximum, step, initialValue, callback)
+function addValueSlider(pageName, labelText, minimum, maximum, step, initialValue, callback, accentRole)
     local card = Instance.new("Frame")
     card.Size = UDim2.new(1, -4, 0, 58)
     card.BackgroundColor3 = SPX_CARD
+    card.BackgroundTransparency = glassTransparency
     card.BorderSizePixel = 0
     card.Parent = pages[pageName]
+    table.insert(glassCardFrames, card)
     Instance.new("UICorner", card).CornerRadius = UDim.new(0, 9)
     local label = Instance.new("TextLabel")
     label.BackgroundTransparency = 1
@@ -2986,9 +3012,10 @@ function addValueSlider(pageName, labelText, minimum, maximum, step, initialValu
     Instance.new("UICorner", bar).CornerRadius = UDim.new(1, 0)
     local fill = Instance.new("Frame")
     fill.Size = UDim2.fromScale(0, 1)
-    fill.BackgroundColor3 = SPX_ACCENT
+    fill.BackgroundColor3 = accentRole == "secondary" and Color3.fromRGB(75, 185, 195) or SPX_ACCENT
     fill.BorderSizePixel = 0
     fill.Parent = bar
+    table.insert(themeSliderFills, {object = fill, role = accentRole or "primary"})
     Instance.new("UICorner", fill).CornerRadius = UDim.new(1, 0)
     -- Use a generous invisible hit target so the 6px visual track remains
     -- easy to grab on touchscreens without changing its appearance.
@@ -3064,26 +3091,26 @@ function addValueSlider(pageName, labelText, minimum, maximum, step, initialValu
     update(initialValue)
     return function(newValue) update(newValue) end
 end
-addSection("Settings", "Lighting", "Persistent local lighting controls; values are reapplied when the game changes phases.")
-setBrightness = addValueSlider("Settings", "Brightness", 0, 10, 0.1, currentBrightness, function(v)
+addSection("World", "Brightness Changer", "Local lighting controls; color brightness in Theme Settings does not affect these values.")
+setBrightness = addValueSlider("World", "Brightness", 0, 10, 0.1, currentBrightness, function(v)
     currentBrightness = v; applySingleLightingSetting("Brightness"); saveSettings()
 end)
-setClockTime = addValueSlider("Settings", "Clock Time", 0, 24, 0.25, currentClockTime, function(v)
+setClockTime = addValueSlider("World", "Clock Time", 0, 24, 0.25, currentClockTime, function(v)
     currentClockTime = v; applySingleLightingSetting("ClockTime"); saveSettings()
 end)
-setExposure = addValueSlider("Settings", "Exposure Compensation", -3, 3, 0.05, currentExposure, function(v)
+setExposure = addValueSlider("World", "Exposure Compensation", -3, 3, 0.05, currentExposure, function(v)
     currentExposure = v; applySingleLightingSetting("ExposureCompensation"); saveSettings()
 end)
-setDensity = addValueSlider("Settings", "Atmosphere Density", 0, 1, 0.01, currentDensity, function(v)
+setDensity = addValueSlider("World", "Atmosphere Density", 0, 1, 0.01, currentDensity, function(v)
     currentDensity = v; applySingleLightingSetting("Density"); saveSettings()
 end)
-setHaze = addValueSlider("Settings", "Atmosphere Haze", 0, 10, 0.05, currentHaze, function(v)
+setHaze = addValueSlider("World", "Atmosphere Haze", 0, 10, 0.05, currentHaze, function(v)
     currentHaze = v; applySingleLightingSetting("Haze"); saveSettings()
 end)
-setGlare = addValueSlider("Settings", "Atmosphere Glare", 0, 10, 0.05, currentGlare, function(v)
+setGlare = addValueSlider("World", "Atmosphere Glare", 0, 10, 0.05, currentGlare, function(v)
     currentGlare = v; applySingleLightingSetting("Glare"); saveSettings()
 end)
-setOffset = addValueSlider("Settings", "Atmosphere Offset", 0, 1, 0.01, currentOffset, function(v)
+setOffset = addValueSlider("World", "Atmosphere Offset", 0, 1, 0.01, currentOffset, function(v)
     currentOffset = v; applySingleLightingSetting("Offset"); saveSettings()
 end)
 
@@ -3097,7 +3124,8 @@ noFogButton.Font = Enum.Font.GothamMedium
 noFogButton.TextSize = 11
 noFogButton.AutoButtonColor = true
 noFogButton.Text = noFogEnabled and "No Fog: ON" or "No Fog: OFF"
-noFogButton.Parent = pages["Settings"]
+noFogButton.Parent = pages["World"]
+table.insert(glassCardFrames, noFogButton)
 Instance.new("UICorner", noFogButton).CornerRadius = UDim.new(0, 8)
 noFogButton.Activated:Connect(function()
     noFogEnabled = not noFogEnabled
@@ -3190,9 +3218,12 @@ end
 function addInfoCard(titleText, valueText, detailText)
     local card = Instance.new("Frame")
     card.Size = UDim2.new(1, -4, 0, 68)
-    card.BackgroundColor3 = SPX_CARD
+    card.BackgroundColor3 = mixColor(SPX_CARD, SPX_ACCENT, 0.08)
+    card.BackgroundTransparency = glassTransparency
     card.BorderSizePixel = 0
     card.Parent = pages.Overview
+    table.insert(glassCardFrames, card)
+    table.insert(glassCardFrames, card)
     Instance.new("UICorner", card).CornerRadius = UDim.new(0, 10)
     local t = Instance.new("TextLabel")
     t.BackgroundTransparency = 1
@@ -3242,51 +3273,127 @@ mapInfo.Parent = pages.Overview
 addInfoCard("FEATURES", "Independent toggles", "Player, pickup, stand, vault and notification controls.")
 addInfoCard("SUSPECTS", "2 / 3 collection rules", "Provisional at 2 collections; confirmed at 3.")
 
--- Appearance presets and custom accent.
-addSection("Appearance", "Accent presets", "UI colors do not change ESP category colors.")
-themeRow = Instance.new("Frame")
-themeRow.Size = UDim2.new(1, -4, 0, 42)
-themeRow.BackgroundTransparency = 1
-themeRow.Parent = pages.Appearance
-themeLayout = Instance.new("UIListLayout")
-themeLayout.FillDirection = Enum.FillDirection.Horizontal
-themeLayout.Padding = UDim.new(0, 6)
-themeLayout.Parent = themeRow
-themes = {
-    {"Purple", Color3.fromRGB(157, 105, 245)},
-    {"Blue", Color3.fromRGB(75, 145, 255)},
-    {"Pink", Color3.fromRGB(245, 105, 190)},
-    {"Red", Color3.fromRGB(235, 80, 95)},
-    {"Grey", Color3.fromRGB(145, 145, 160)},
-    {"Black", Color3.fromRGB(75, 75, 85)}
-}
-for _, theme in ipairs(themes) do
-    local b = Instance.new("TextButton")
-    b.Size = UDim2.fromOffset(70, 32)
-    b.BackgroundColor3 = theme[2]
-    b.Text = theme[1]
-    b.TextColor3 = Color3.fromRGB(255, 255, 255)
-    b.Font = Enum.Font.GothamMedium
-    b.TextSize = 9
-    b.Parent = themeRow
-    Instance.new("UICorner", b).CornerRadius = UDim.new(0, 7)
-    b.MouseButton1Click:Connect(function()
-        SPX_ACCENT = theme[2]
-        panelOutline.Color = SPX_ACCENT
-        floatingStroke.Color = SPX_ACCENT
-        loadingStroke.Color = SPX_ACCENT
-        for _, nav in pairs(navButtons) do
-            if nav.BackgroundTransparency < 1 then nav.BackgroundColor3 = SPX_ACCENT end
-        end
-    end)
+-- Theme Settings: independent primary and secondary HSV color editors.
+function mixColor(a, b, alpha)
+    return a:Lerp(b, math.clamp(alpha, 0, 1))
 end
-addSection("Appearance", "Visual note", "Roblox blur is not consistently available to LocalScripts; transparency and tint provide the glass effect.")
+
+function applyThemeColors()
+    primaryThemeColor = Color3.fromHSV(primaryHue, primarySaturation, primaryColorBrightness)
+    secondaryThemeColor = Color3.fromHSV(secondaryHue, secondarySaturation, secondaryColorBrightness)
+    SPX_ACCENT = primaryThemeColor
+    panelOutline.Color = primaryThemeColor
+    floatingStroke.Color = primaryThemeColor
+    loadingStroke.Color = primaryThemeColor
+    navScroll.ScrollBarImageColor3 = primaryThemeColor
+    for _, page in pairs(pages) do
+        page.ScrollBarImageColor3 = primaryThemeColor
+    end
+    for _, nav in pairs(navButtons) do
+        if nav.BackgroundTransparency < 1 then
+            nav.BackgroundColor3 = primaryThemeColor
+        end
+    end
+    for _, entry in ipairs(themeSliderFills) do
+        if entry.object and entry.object.Parent then
+            entry.object.BackgroundColor3 = entry.role == "secondary" and secondaryThemeColor or primaryThemeColor
+        end
+    end
+    if primaryPreview then primaryPreview.BackgroundColor3 = primaryThemeColor end
+    if secondaryPreview then secondaryPreview.BackgroundColor3 = secondaryThemeColor end
+    if applyGlassSettings then applyGlassSettings() end
+end
+
+function applyGlassSettings()
+    panel.BackgroundColor3 = mixColor(Color3.fromRGB(17, 15, 24), primaryThemeColor or SPX_ACCENT, 0.16)
+    sidebar.BackgroundColor3 = mixColor(Color3.fromRGB(23, 19, 32), secondaryThemeColor or SPX_ACCENT, 0.12)
+    topBar.BackgroundColor3 = mixColor(SPX_PANEL, primaryThemeColor or SPX_ACCENT, 0.12)
+    panel.BackgroundTransparency = glassTransparency
+    sidebar.BackgroundTransparency = math.clamp(glassTransparency + 0.05, 0, 0.9)
+    topBar.BackgroundTransparency = math.clamp(glassTransparency + 0.03, 0, 0.9)
+    panelOutline.Transparency = 1 - glassBorderOpacity
+    floatingStroke.Transparency = 1 - glassBorderOpacity
+    for _, card in ipairs(glassCardFrames) do
+        if card and card.Parent then
+            card.BackgroundColor3 = mixColor(SPX_CARD, primaryThemeColor or SPX_ACCENT, 0.08)
+            card.BackgroundTransparency = math.clamp(glassTransparency + 0.08, 0, 0.95)
+        end
+    end
+    if glassBlurEffect then
+        glassBlurEffect.Size = glassBlur
+        glassBlurEffect.Enabled = glassBlur > 0
+    end
+end
+
+addSection("Settings", "Primary Colors", "Main accents, active states and primary slider fills.")
+primaryPreview = Instance.new("Frame")
+primaryPreview.Name = "PrimaryColorPreview"
+primaryPreview.Size = UDim2.fromOffset(44, 24)
+primaryPreview.BackgroundColor3 = Color3.fromHSV(primaryHue, primarySaturation, primaryColorBrightness)
+primaryPreview.BorderSizePixel = 0
+primaryPreview.Parent = pages.Settings
+Instance.new("UICorner", primaryPreview).CornerRadius = UDim.new(0, 6)
+setPrimaryHue = addValueSlider("Settings", "Hue", 0, 1, 0.005, primaryHue, function(v)
+    primaryHue = v; applyThemeColors(); saveSettings()
+end, "primary")
+setPrimarySaturation = addValueSlider("Settings", "Saturation", 0, 1, 0.01, primarySaturation, function(v)
+    primarySaturation = v; applyThemeColors(); saveSettings()
+end, "primary")
+setPrimaryBrightness = addValueSlider("Settings", "Brightness", 0, 1, 0.01, primaryColorBrightness, function(v)
+    primaryColorBrightness = v; applyThemeColors(); saveSettings()
+end, "primary")
+
+addSection("Settings", "Secondary Colors", "Supporting accents, secondary highlights and secondary slider fills.")
+secondaryPreview = Instance.new("Frame")
+secondaryPreview.Name = "SecondaryColorPreview"
+secondaryPreview.Size = UDim2.fromOffset(44, 24)
+secondaryPreview.BackgroundColor3 = Color3.fromHSV(secondaryHue, secondarySaturation, secondaryColorBrightness)
+secondaryPreview.BorderSizePixel = 0
+secondaryPreview.Parent = pages.Settings
+Instance.new("UICorner", secondaryPreview).CornerRadius = UDim.new(0, 6)
+setSecondaryHue = addValueSlider("Settings", "Hue", 0, 1, 0.005, secondaryHue, function(v)
+    secondaryHue = v; applyThemeColors(); saveSettings()
+end, "secondary")
+setSecondarySaturation = addValueSlider("Settings", "Saturation", 0, 1, 0.01, secondarySaturation, function(v)
+    secondarySaturation = v; applyThemeColors(); saveSettings()
+end, "secondary")
+setSecondaryBrightness = addValueSlider("Settings", "Brightness", 0, 1, 0.01, secondaryColorBrightness, function(v)
+    secondaryColorBrightness = v; applyThemeColors(); saveSettings()
+end, "secondary")
+
+addSection("Settings", "Glass Appearance", "Adjust panel translucency and the tinted glass finish.")
+glassBlurEffect = Lighting:FindFirstChild("SyncwareGlassBlur")
+glassBlurEffectCreated = false
+glassBlurOriginal = nil
+if not glassBlurEffect then
+    glassBlurEffect = Instance.new("BlurEffect")
+    glassBlurEffect.Name = "SyncwareGlassBlur"
+    glassBlurEffect.Parent = Lighting
+    glassBlurEffectCreated = true
+else
+    glassBlurOriginal = {Size = glassBlurEffect.Size, Enabled = glassBlurEffect.Enabled}
+end
+glassBlurEffect.Size = glassBlur
+glassBlurEffect.Enabled = glassBlur > 0
+setGlassTransparency = addValueSlider("Settings", "Glass Transparency", 0.05, 0.75, 0.01, glassTransparency, function(v)
+    glassTransparency = v; applyGlassSettings(); saveSettings()
+end)
+setGlassBlur = addValueSlider("Settings", "Background Blur", 0, 24, 1, glassBlur, function(v)
+    glassBlur = v; applyGlassSettings(); saveSettings()
+end)
+setGlassBorderOpacity = addValueSlider("Settings", "Border Opacity", 0, 1, 0.01, glassBorderOpacity, function(v)
+    glassBorderOpacity = v; applyGlassSettings(); saveSettings()
+end)
+addSection("Settings", "Glass note", "Roblox BlurEffect blurs the 3D scene behind the panel, not individual ScreenGui layers.")
+applyThemeColors()
 
 -- Settings actions.
 function addActionButton(pageName, label, callback, danger)
     local b = Instance.new("TextButton")
     b.Size = UDim2.new(1, -4, 0, 39)
-    b.BackgroundColor3 = danger and Color3.fromRGB(79, 39, 51) or SPX_CARD
+    b.BackgroundColor3 = danger and Color3.fromRGB(79, 39, 51) or mixColor(SPX_CARD, SPX_ACCENT, 0.08)
+    b.BackgroundTransparency = glassTransparency
+    table.insert(glassCardFrames, b)
     b.Text = label
     b.TextColor3 = SPX_TEXT
     b.Font = Enum.Font.GothamMedium
@@ -3296,6 +3403,133 @@ function addActionButton(pageName, label, callback, danger)
     b.MouseButton1Click:Connect(callback)
     return b
 end
+
+--==================================================
+-- LOCAL SKIN CHANGER (SUPPORTED VIEWMODEL ATTRIBUTES)
+--==================================================
+-- The first test uses the game's catalogued Finish Line pistol viewmodel.
+-- Only the local Tool instance's ownViewModel/SkinOwner attributes are set;
+-- no remotes are fired and no server-owned inventory/equipment is changed.
+GUN_SKIN_TESTS = {
+    Standard = {label = "Standard", viewModel = nil},
+    FinishLine = {label = "Finish Line", viewModel = "Pistol_finishline"}
+}
+selectedGunSkin = settingStore.GunSkin == "FinishLine" and "FinishLine" or "Standard"
+originalSkinAttributes = setmetatable({}, {__mode = "k"})
+skinToolConnections = {}
+skinStatusLabel = nil
+
+function isSupportedPistolTool(instance)
+    return instance
+        and instance:IsA("Tool")
+        and (instance.Name == "Pistol" or instance.Name == "Pistol_finishline")
+end
+
+function applySelectedSkinToTool(tool)
+    if not isSupportedPistolTool(tool) then return end
+    if originalSkinAttributes[tool] == nil then
+        originalSkinAttributes[tool] = {
+            ownViewModel = tool:GetAttribute("ownViewModel"),
+            skinOwner = tool:GetAttribute("SkinOwner")
+        }
+    end
+
+    local skin = GUN_SKIN_TESTS[selectedGunSkin]
+    if skin and skin.viewModel then
+        tool:SetAttribute("ownViewModel", skin.viewModel)
+        tool:SetAttribute("SkinOwner", LocalPlayer.UserId)
+    else
+        local original = originalSkinAttributes[tool]
+        tool:SetAttribute("ownViewModel", original.ownViewModel)
+        tool:SetAttribute("SkinOwner", original.skinOwner)
+    end
+end
+
+function refreshLocalSkinTools()
+    local backpack = LocalPlayer:FindFirstChildOfClass("Backpack")
+    if backpack then
+        for _, child in ipairs(backpack:GetChildren()) do
+            applySelectedSkinToTool(child)
+        end
+    end
+    local character = LocalPlayer.Character
+    if character then
+        for _, child in ipairs(character:GetChildren()) do
+            applySelectedSkinToTool(child)
+        end
+    end
+end
+
+function updateSkinStatus(message)
+    if skinStatusLabel and skinStatusLabel.Parent then
+        skinStatusLabel.Text = message
+    end
+end
+
+function selectGunSkin(skinId)
+    if not GUN_SKIN_TESTS[skinId] then return end
+    selectedGunSkin = skinId
+    refreshLocalSkinTools()
+    saveSettings()
+    if skinId == "FinishLine" then
+        updateSkinStatus("Selected: Finish Line. It applies when your supported Pistol tool is present.")
+    else
+        updateSkinStatus("Selected: Standard. The original pistol viewmodel is restored.")
+    end
+end
+
+addSection("Skin Changer", "Gun Skins", "First compatibility test: Finish Line. Changes are local to your client.")
+skinStatusLabel = Instance.new("TextLabel")
+skinStatusLabel.Name = "SkinChangerStatus"
+skinStatusLabel.Size = UDim2.new(1, -4, 0, 42)
+skinStatusLabel.BackgroundColor3 = SPX_CARD
+skinStatusLabel.BackgroundTransparency = glassTransparency
+skinStatusLabel.BorderSizePixel = 0
+skinStatusLabel.Text = selectedGunSkin == "FinishLine"
+    and "Selected: Finish Line. It applies when your supported Pistol tool is present."
+    or "Selected: Standard. Choose Finish Line to test the supported pistol viewmodel."
+skinStatusLabel.TextColor3 = SPX_MUTED
+skinStatusLabel.TextSize = 10
+skinStatusLabel.TextWrapped = true
+skinStatusLabel.Font = Enum.Font.Gotham
+skinStatusLabel.Parent = pages["Skin Changer"]
+table.insert(glassCardFrames, skinStatusLabel)
+Instance.new("UICorner", skinStatusLabel).CornerRadius = UDim.new(0, 8)
+addActionButton("Skin Changer", "Finish Line", function()
+    selectGunSkin("FinishLine")
+end)
+addActionButton("Skin Changer", "Standard (Reset)", function()
+    selectGunSkin("Standard")
+end)
+
+function watchSkinToolContainer(container)
+    if not container or skinToolConnections[container] then return end
+    skinToolConnections[container] = container.ChildAdded:Connect(function(child)
+        if isSupportedPistolTool(child) then
+            task.defer(function()
+                if child.Parent == container then applySelectedSkinToTool(child) end
+            end)
+        end
+    end)
+    for _, child in ipairs(container:GetChildren()) do
+        applySelectedSkinToTool(child)
+    end
+end
+
+function setupSkinToolMonitoring(character)
+    local backpack = LocalPlayer:FindFirstChildOfClass("Backpack")
+    if backpack then watchSkinToolContainer(backpack) end
+    if character then watchSkinToolContainer(character) end
+end
+
+setupSkinToolMonitoring(LocalPlayer.Character)
+LocalPlayer.CharacterAdded:Connect(function(character)
+    task.defer(function() setupSkinToolMonitoring(character) end)
+end)
+LocalPlayer.ChildAdded:Connect(function(child)
+    if child:IsA("Backpack") then watchSkinToolContainer(child) end
+end)
+
 addActionButton("Settings", "Save current settings", function()
     saveSettings()
 end)
@@ -3364,6 +3598,19 @@ addActionButton("Settings", "Reset settings", function()
     currentGlare = originalAtmosphereValues and originalAtmosphereValues.Glare or 0
     currentOffset = originalAtmosphereValues and originalAtmosphereValues.Offset or 0
     noFogEnabled = false
+    primaryHue, primarySaturation, primaryColorBrightness = 0.73, 0.58, 0.96
+    secondaryHue, secondarySaturation, secondaryColorBrightness = 0.50, 0.58, 0.82
+    glassTransparency, glassBlur, glassBorderOpacity = 0.22, 0, 0.25
+    if setPrimaryHue then setPrimaryHue(primaryHue) end
+    if setPrimarySaturation then setPrimarySaturation(primarySaturation) end
+    if setPrimaryBrightness then setPrimaryBrightness(primaryColorBrightness) end
+    if setSecondaryHue then setSecondaryHue(secondaryHue) end
+    if setSecondarySaturation then setSecondarySaturation(secondarySaturation) end
+    if setSecondaryBrightness then setSecondaryBrightness(secondaryColorBrightness) end
+    if setGlassTransparency then setGlassTransparency(glassTransparency) end
+    if setGlassBlur then setGlassBlur(glassBlur) end
+    if setGlassBorderOpacity then setGlassBorderOpacity(glassBorderOpacity) end
+    if applyThemeColors then applyThemeColors() end
     if noFogButton then
         noFogButton.Text = "No Fog: OFF"
         noFogButton.BackgroundColor3 = SPX_CARD
@@ -3387,6 +3634,14 @@ end)
 addActionButton("Settings", "Unload Syncware V2", function()
     disconnectPlayerBoardConnections()
     restoreOriginalLighting()
+    if glassBlurEffect and glassBlurEffect.Parent then
+        if glassBlurEffectCreated then
+            glassBlurEffect:Destroy()
+        elseif glassBlurOriginal then
+            glassBlurEffect.Size = glassBlurOriginal.Size
+            glassBlurEffect.Enabled = glassBlurOriginal.Enabled
+        end
+    end
     for _, connection in ipairs(lightingConnections) do connection:Disconnect() end
     for _, highlight in pairs(playerHighlights) do
         if highlight then highlight:Destroy() end
@@ -3876,7 +4131,7 @@ pages.Overview.Visible = true
 pageTitle.Text = "Overview"
 pageSubtitle.Text = "Your session at a glance"
 navButtons.Overview.BackgroundTransparency = 0
-navButtons.Overview.BackgroundColor3 = Color3.fromRGB(57, 39, 82)
+navButtons.Overview.BackgroundColor3 = SPX_ACCENT
 navButtons.Overview.TextColor3 = SPX_TEXT
 scanSpecialTargets()
 if not enabled.PlayerESP then
