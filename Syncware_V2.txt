@@ -2536,6 +2536,7 @@ function saveSettings()
     settingStore.GlassBlur = glassBlur
     settingStore.GlassBorderOpacity = glassBorderOpacity
     settingStore.GunSkin = selectedGunSkin or "Reset"
+    settingStore.FistsSkin = selectedFistsSkin or "Reset"
     pcall(function()
         if type(getgenv) == "function" then
             getgenv().__SYNCWARE_V2_SETTINGS = settingStore
@@ -3521,6 +3522,30 @@ GUN_SKIN_TESTS = {
     Starbearer = {label = "Starbearer", rarity = "Mythic", viewModel = "Pistol_starbearer" },
 }
 GUN_SKIN_ORDER = {"Batty", "BlackCat", "Blacktop", "Boo", "CandyCorn", "Chrome", "Cobweb", "Cookie", "Deagle", "DeagleFade", "Donut", "Exit", "Filigree", "FoodStickers", "GrandTourer", "Hearts", "Heritage", "HotRod", "Kryptek", "Kustom", "Learner", "Mint", "Camo", "Mummy", "NightDrive", "PinkCamo", "PinkGlitter", "Pizza", "Playtesters", "Spiky", "Taxi", "Tiger", "Toybox", "TrafficCone", "Woodland", "CandyCane", "Clockwork", "Fade", "Medic", "Frosty", "FullTank", "Gingerbread", "Hazard", "Ketchup", "Kringle", "Mustard", "Patrol", "GiftWrap", "Rally", "Reanimator", "Ronin", "Rudolph", "Scarecrow", "Scrapper", "TangledLights", "Sweater", "Undertaker", "Werewolf", "BigRig", "Cryo", "Dragster", "FinishLine", "GrapeSoda", "Ion", "Leaves", "Nutcracker", "Operator", "OrangeSoda", "Outbreak", "Peppermint", "Holly", "PresentWrap", "Sakura", "Silencer", "FirstSnow", "SnowyTree", "Vacancy", "Viper", "Water", "Banana", "Burrito", "Inferno", "Kinship", "Leviathan", "Tannenbaum", "SnowGlobe", "Sovereign", "Tempest", "Vampire", "Void", "Witch", "Zephyr", "Abyss", "Candy", "Carousel", "Catnap", "Cosmic", "Fish", "Hellfire", "Krampus", "MoonJelly", "Phantom", "Prismatic", "PumpkinKing", "Seraph", "SpecimenZero", "Starbearer"}
+-- Keep vaulted pistol finishes out of the main catalog list and show them
+-- together in the separate Exclusives section at the bottom of Skin Changer.
+VAULTED_GUN_SKIN_IDS = {
+    Hearts = true,
+    Spiky = true,
+    Deagle = true,
+    DeagleFade = true,
+    Playtesters = true,
+    Prismatic = true,
+    Catnap = true,
+    MoonJelly = true,
+    Hellfire = true,
+    Frosty = true,
+}
+REGULAR_GUN_SKIN_ORDER = {}
+VAULTED_GUN_SKIN_ORDER = {}
+for _, skinId in ipairs(GUN_SKIN_ORDER) do
+    if VAULTED_GUN_SKIN_IDS[skinId] then
+        table.insert(VAULTED_GUN_SKIN_ORDER, skinId)
+    else
+        table.insert(REGULAR_GUN_SKIN_ORDER, skinId)
+    end
+end
+
 selectedGunSkin = GUN_SKIN_TESTS[settingStore.GunSkin] and settingStore.GunSkin or "Reset"
 originalSkinAttributes = setmetatable({}, {__mode = "k"})
 skinToolConnections = {}
@@ -3613,7 +3638,7 @@ function resetGunSkin()
     updateSkinButtonStates()
 end
 
-addSection("Skin Changer", "Gun Skins", "Catalog pistol finishes, including Mythic and vaulted entries. Changes are local to your client.")
+addSection("Skin Changer", "Gun Skins", "Catalog pistol finishes, including Mythic skins. Changes are local to your client.")
 skinStatusLabel = Instance.new("TextLabel")
 skinStatusLabel.Name = "SkinChangerStatus"
 skinStatusLabel.Size = UDim2.new(1, -4, 0, 38)
@@ -3629,7 +3654,16 @@ table.insert(glassCardFrames, skinStatusLabel)
 Instance.new("UICorner", skinStatusLabel).CornerRadius = UDim.new(0, 8)
 
 resetSkinButton = addActionButton("Skin Changer", "Reset to Original Equipped Skin", resetGunSkin, true)
-for _, skinId in ipairs(GUN_SKIN_ORDER) do
+for _, skinId in ipairs(REGULAR_GUN_SKIN_ORDER) do
+    local skin = GUN_SKIN_TESTS[skinId]
+    local button = addActionButton("Skin Changer", skin.label .. " • " .. skin.rarity, function()
+        selectGunSkin(skinId)
+    end)
+    skinButtons[skinId] = button
+end
+
+addSection("Skin Changer", "Exclusives", "Vaulted pistol finishes, kept separate from the regular catalog.")
+for _, skinId in ipairs(VAULTED_GUN_SKIN_ORDER) do
     local skin = GUN_SKIN_TESTS[skinId]
     local button = addActionButton("Skin Changer", skin.label .. " • " .. skin.rarity, function()
         selectGunSkin(skinId)
@@ -3638,6 +3672,184 @@ for _, skinId in ipairs(GUN_SKIN_ORDER) do
 end
 updateSkinStatus()
 updateSkinButtonStates()
+
+--==================================================
+-- LOCAL FISTS / KNIFE SKIN PREVIEW
+--==================================================
+-- Uses the game's existing BareFists listener: changing the local player's
+-- FistsSkin attribute makes BareFists resolve the matching supported model.
+-- This is a client-side preview only; it does not purchase, unlock, or save
+-- cosmetics to the game's server profile.
+do
+    local ReplicatedStorage = game:GetService("ReplicatedStorage")
+    local fistsConfigOk, LobbyMenuConfig = pcall(function()
+        return require(ReplicatedStorage:WaitForChild("LobbyMenuConfig"))
+    end)
+    local viewModels = ReplicatedStorage:FindFirstChild("Blaster")
+    viewModels = viewModels and viewModels:FindFirstChild("ViewModels")
+
+    FISTS_SKIN_ITEMS = {}
+    FISTS_SKIN_BY_ID = {}
+    FISTS_SKIN_BUTTONS = {}
+    originalFistsSkin = LocalPlayer:GetAttribute("FistsSkin")
+    selectedFistsSkin = "Reset"
+    fistsSkinStatusLabel = nil
+
+    local function addFistsCatalog(list, isExclusive)
+        if type(list) ~= "table" then return end
+        for _, item in ipairs(list) do
+            if type(item) ~= "table" or type(item.Id) ~= "string" then
+                continue
+            end
+            local viewModelName
+            if item.Id == "Bare" then
+                viewModelName = "Fists"
+            elseif type(item.ViewModel) == "string" then
+                viewModelName = item.ViewModel
+            elseif fistsConfigOk and type(LobbyMenuConfig.fistsViewModel) == "function" then
+                local ok, resolved = pcall(LobbyMenuConfig.fistsViewModel, item.Id)
+                if ok then viewModelName = resolved end
+            end
+            if type(viewModelName) ~= "string" or viewModelName == "Fists" and item.Id ~= "Bare" then
+                continue
+            end
+            if not viewModels or not viewModels:FindFirstChild(viewModelName) then
+                continue
+            end
+            if FISTS_SKIN_BY_ID[item.Id] then
+                continue
+            end
+            local entry = {
+                id = item.Id,
+                label = item.Name or item.Id,
+                rarity = item.Rarity or "Unknown",
+                viewModel = viewModelName,
+                exclusive = isExclusive == true
+            }
+            table.insert(FISTS_SKIN_ITEMS, entry)
+            FISTS_SKIN_BY_ID[item.Id] = entry
+        end
+    end
+
+    if fistsConfigOk and type(LobbyMenuConfig) == "table" then
+        local catalog = LobbyMenuConfig.CATALOG or {}
+        local vaulted = LobbyMenuConfig.VAULTED or {}
+        addFistsCatalog(catalog.FistsSkin, false)
+        addFistsCatalog(vaulted.FistsSkin, true)
+    end
+
+    local currentFistsSkin = LocalPlayer:GetAttribute("FistsSkin")
+    if type(settingStore.FistsSkin) == "string" and FISTS_SKIN_BY_ID[settingStore.FistsSkin] then
+        selectedFistsSkin = settingStore.FistsSkin
+    elseif type(currentFistsSkin) == "string" and FISTS_SKIN_BY_ID[currentFistsSkin] then
+        selectedFistsSkin = currentFistsSkin
+    end
+
+    function updateFistsSkinStatus()
+        if not fistsSkinStatusLabel or not fistsSkinStatusLabel.Parent then return end
+        local item = FISTS_SKIN_BY_ID[selectedFistsSkin]
+        if item then
+            fistsSkinStatusLabel.Text = "Selected: " .. item.label .. " • " .. item.rarity .. "  (Local Preview)"
+        else
+            fistsSkinStatusLabel.Text = "Selected: Reset • Original equipped fists skin restored"
+        end
+    end
+
+    function updateFistsSkinButtonStates()
+        for skinId, button in pairs(FISTS_SKIN_BUTTONS) do
+            if button and button.Parent then
+                local selected = selectedFistsSkin == skinId
+                button.BackgroundColor3 = selected
+                    and mixColor(SPX_CARD, SPX_ACCENT, 0.32)
+                    or mixColor(SPX_CARD, SPX_ACCENT, 0.08)
+                button.TextColor3 = selected and SPX_TEXT or SPX_MUTED
+            end
+        end
+    end
+
+    function selectFistsSkin(skinId)
+        local item = FISTS_SKIN_BY_ID[skinId]
+        if not item then return end
+        local ok, err = pcall(function()
+            LocalPlayer:SetAttribute("FistsSkin", skinId)
+        end)
+        if not ok then
+            warn("[Syncware V2] Could not apply local fists preview: " .. tostring(err))
+            return
+        end
+        selectedFistsSkin = skinId
+        saveSettings()
+        updateFistsSkinStatus()
+        updateFistsSkinButtonStates()
+    end
+
+    function resetFistsSkin()
+        local ok, err = pcall(function()
+            LocalPlayer:SetAttribute("FistsSkin", originalFistsSkin)
+        end)
+        if not ok then
+            warn("[Syncware V2] Could not reset local fists preview: " .. tostring(err))
+            return
+        end
+        selectedFistsSkin = "Reset"
+        saveSettings()
+        updateFistsSkinStatus()
+        updateFistsSkinButtonStates()
+    end
+
+    addSection("Skin Changer", "Fists / Knife Skins", "Preview supported fists and knife viewmodels locally. This does not unlock or purchase skins.")
+    fistsSkinStatusLabel = Instance.new("TextLabel")
+    fistsSkinStatusLabel.Name = "FistsSkinChangerStatus"
+    fistsSkinStatusLabel.Size = UDim2.new(1, -4, 0, 38)
+    fistsSkinStatusLabel.BackgroundColor3 = SPX_CARD
+    fistsSkinStatusLabel.BackgroundTransparency = glassTransparency
+    fistsSkinStatusLabel.BorderSizePixel = 0
+    fistsSkinStatusLabel.TextColor3 = SPX_MUTED
+    fistsSkinStatusLabel.TextSize = 11
+    fistsSkinStatusLabel.TextWrapped = true
+    fistsSkinStatusLabel.Font = Enum.Font.Gotham
+    fistsSkinStatusLabel.Parent = pages["Skin Changer"]
+    table.insert(glassCardFrames, fistsSkinStatusLabel)
+    Instance.new("UICorner", fistsSkinStatusLabel).CornerRadius = UDim.new(0, 8)
+
+    addActionButton("Skin Changer", "Reset to Original Fists Skin", resetFistsSkin, true)
+    for _, item in ipairs(FISTS_SKIN_ITEMS) do
+        if not item.exclusive then
+            local button = addActionButton("Skin Changer", item.label .. " • " .. item.rarity, function()
+                selectFistsSkin(item.id)
+            end)
+            FISTS_SKIN_BUTTONS[item.id] = button
+        end
+    end
+
+    local hasExclusives = false
+    for _, item in ipairs(FISTS_SKIN_ITEMS) do
+        if item.exclusive then
+            if not hasExclusives then
+                addSection("Skin Changer", "Fists Exclusives", "Vaulted fists and knife viewmodels from the supplied game catalog.")
+                hasExclusives = true
+            end
+            local button = addActionButton("Skin Changer", item.label .. " • " .. item.rarity, function()
+                selectFistsSkin(item.id)
+            end)
+            FISTS_SKIN_BUTTONS[item.id] = button
+        end
+    end
+
+    if selectedFistsSkin ~= "Reset" then
+        pcall(function()
+            LocalPlayer:SetAttribute("FistsSkin", selectedFistsSkin)
+        end)
+    end
+    updateFistsSkinStatus()
+    updateFistsSkinButtonStates()
+
+    if #FISTS_SKIN_ITEMS == 0 then
+        addActionButton("Skin Changer", "Fists catalog unavailable - check game assets", function()
+            warn("[Syncware V2] LobbyMenuConfig or supported fists viewmodels were not available.")
+        end, true)
+    end
+end
 
 function watchSkinToolContainer(container)
     if not container or skinToolConnections[container] then return end
