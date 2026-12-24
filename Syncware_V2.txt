@@ -3603,6 +3603,59 @@ end)
 makeDraggable(aimAssistFloatingButton, aimAssistFloatingButton)
 updateAimAssistButtonVisibility()
 
+-- Independent mobile C-key test button. This is deliberately NOT connected to
+-- the Aim Assist toggle or any player/camera/weapon behavior.
+cKeyTestBusy = false
+cKeyTestButton = Instance.new("TextButton")
+cKeyTestButton.Name = "SyncwareCKeyTestButton"
+cKeyTestButton.Size = UDim2.fromOffset(116, 38)
+cKeyTestButton.Position = UDim2.new(1, -140, 0.68, 48)
+cKeyTestButton.BackgroundColor3 = SPX_CARD
+cKeyTestButton.BackgroundTransparency = glassTransparency
+cKeyTestButton.BorderSizePixel = 0
+cKeyTestButton.Text = "TEST C KEY"
+cKeyTestButton.TextColor3 = SPX_TEXT
+cKeyTestButton.Font = Enum.Font.GothamBold
+cKeyTestButton.TextSize = 11
+cKeyTestButton.Visible = true
+cKeyTestButton.Active = true
+cKeyTestButton.Parent = spxGui
+Instance.new("UICorner", cKeyTestButton).CornerRadius = UDim.new(0, 10)
+local cKeyTestStroke = Instance.new("UIStroke")
+cKeyTestStroke.Color = SPX_ACCENT
+cKeyTestStroke.Transparency = 0.3
+cKeyTestStroke.Thickness = 1.1
+cKeyTestStroke.Parent = cKeyTestButton
+
+cKeyTestButton.MouseButton1Click:Connect(function()
+    if cKeyTestBusy then return end
+    if type(keypress) ~= "function" or type(keyrelease) ~= "function" then
+        cKeyTestButton.Text = "KEY API N/A"
+        task.delay(1.5, function()
+            if cKeyTestButton and cKeyTestButton.Parent then cKeyTestButton.Text = "TEST C KEY" end
+        end)
+        return
+    end
+
+    cKeyTestBusy = true
+    cKeyTestButton.Text = "SENDING C..."
+    task.spawn(function()
+        local pressed = pcall(function() keypress(Enum.KeyCode.C) end)
+        if pressed then
+            task.wait(0.08)
+            pcall(function() keyrelease(Enum.KeyCode.C) end)
+        end
+        if cKeyTestButton and cKeyTestButton.Parent then
+            cKeyTestButton.Text = pressed and "C SENT" or "KEY ERROR"
+            task.wait(1.2)
+            if cKeyTestButton and cKeyTestButton.Parent then cKeyTestButton.Text = "TEST C KEY" end
+        end
+        cKeyTestBusy = false
+    end)
+end)
+
+makeDraggable(cKeyTestButton, cKeyTestButton)
+
 addSection("Interaction", "Instant Prompt", "Sets ProximityPrompt hold time to zero and restores original values when disabled.")
 addToggle("Interaction", "InstantPrompt", "Instant Prompt", "Only affects prompts in this authorized experience.")
 originalPromptHoldDurations = setmetatable({}, {__mode = "k"})
@@ -4843,6 +4896,30 @@ task.spawn(function()
     end
 end)
 
+-- Initial state and first scan.
+if activePage then pages[activePage].Visible = false end
+activePage = "Overview"
+pages.Overview.Visible = true
+pageTitle.Text = "Overview"
+pageSubtitle.Text = "Your session at a glance"
+navButtons.Overview.BackgroundTransparency = 0
+navButtons.Overview.BackgroundColor3 = SPX_ACCENT
+navButtons.Overview.TextColor3 = SPX_TEXT
+scanSpecialTargets()
+if not enabled.PlayerESP then
+    for _, highlight in pairs(playerHighlights) do
+        if highlight then highlight.Enabled = false end
+    end
+else
+    for _, player in ipairs(Players:GetPlayers()) do
+        if player ~= LocalPlayer and player.Character then
+            setupPlayerCharacter(player, player.Character)
+        end
+    end
+end
+saveSettings()
+
+-- Aimbot
 
 -- Services
 local Players = game:GetService("Players")
@@ -4913,26 +4990,3 @@ RunService:BindToRenderStep("ProximityLock", 201, function()
         end
     end
 end)
-
--- Initial state and first scan.
-if activePage then pages[activePage].Visible = false end
-activePage = "Overview"
-pages.Overview.Visible = true
-pageTitle.Text = "Overview"
-pageSubtitle.Text = "Your session at a glance"
-navButtons.Overview.BackgroundTransparency = 0
-navButtons.Overview.BackgroundColor3 = SPX_ACCENT
-navButtons.Overview.TextColor3 = SPX_TEXT
-scanSpecialTargets()
-if not enabled.PlayerESP then
-    for _, highlight in pairs(playerHighlights) do
-        if highlight then highlight.Enabled = false end
-    end
-else
-    for _, player in ipairs(Players:GetPlayers()) do
-        if player ~= LocalPlayer and player.Character then
-            setupPlayerCharacter(player, player.Character)
-        end
-    end
-end
-saveSettings()
