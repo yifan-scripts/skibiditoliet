@@ -3576,25 +3576,19 @@ addToggle("Interaction", "InstantPrompt", "Custom Proximity Settings", "Applies 
 originalPromptHoldDurations = setmetatable({}, {__mode = "k"})
 originalPromptMaxDistances = setmetatable({}, {__mode = "k"})
 
--- Only prompts beneath the StandItem child of the three supported stands
--- qualify. The stand model itself and all unrelated prompts are excluded.
-STAND_ITEM_STAND_NAMES = {
-    Stand_Camera = true,
-    Stand_Syringe = true,
-    Stand_Detector = true,
-}
-
-function isSupportedStandItemPrompt(prompt)
+-- Activation Time excludes ammo boxes, medkits, and blood bags.
+-- Max Activation Distance intentionally applies to every ProximityPrompt.
+function isActivationTimeExcluded(prompt)
     if not prompt or not prompt:IsA("ProximityPrompt") then return false end
+
     local ancestor = prompt.Parent
     while ancestor and ancestor ~= Workspace do
-        if ancestor.Name == "StandItem" then
-            local stand = ancestor.Parent
-            return stand ~= nil
-                and STAND_ITEM_STAND_NAMES[stand.Name] == true
-                and stand.Parent ~= nil
-                and stand.Parent.Name == "ItemStands"
-                and stand:IsDescendantOf(Workspace)
+        local normalizedName = string.lower(ancestor.Name):gsub("[^%w]", "")
+        if string.find(normalizedName, "ammo", 1, true)
+            or string.find(normalizedName, "medkit", 1, true)
+            or string.find(normalizedName, "medicalkit", 1, true)
+            or string.find(normalizedName, "bloodbag", 1, true) then
+            return true
         end
         ancestor = ancestor.Parent
     end
@@ -3602,19 +3596,27 @@ function isSupportedStandItemPrompt(prompt)
 end
 
 function applyInstantPrompt(prompt)
-    if not isSupportedStandItemPrompt(prompt) then return end
+    if not prompt or not prompt:IsA("ProximityPrompt") then return end
+
     if originalPromptHoldDurations[prompt] == nil then
         originalPromptHoldDurations[prompt] = prompt.HoldDuration
         originalPromptMaxDistances[prompt] = prompt.MaxActivationDistance
     end
+
     if enabled.InstantPrompt then
-        prompt.HoldDuration = proximityHoldDuration
+        if isActivationTimeExcluded(prompt) then
+            prompt.HoldDuration = originalPromptHoldDurations[prompt]
+        else
+            prompt.HoldDuration = proximityHoldDuration
+        end
+        -- Distance is deliberately global: no item exclusions.
         prompt.MaxActivationDistance = proximityMaxDistance
     else
         prompt.HoldDuration = originalPromptHoldDurations[prompt]
         prompt.MaxActivationDistance = originalPromptMaxDistances[prompt]
     end
 end
+
 setProximityHoldDuration = addValueSlider("Interaction", "Activation Time (seconds)", 0, 1, 0.05, proximityHoldDuration, function(v)
     proximityHoldDuration = v
     if enabled.InstantPrompt then
@@ -3624,6 +3626,7 @@ setProximityHoldDuration = addValueSlider("Interaction", "Activation Time (secon
     end
     saveSettings()
 end)
+
 setProximityMaxDistance = addValueSlider("Interaction", "Max Activation Distance (studs)", 5, 10, 0.5, proximityMaxDistance, function(v)
     proximityMaxDistance = v
     if enabled.InstantPrompt then
@@ -3633,17 +3636,19 @@ setProximityMaxDistance = addValueSlider("Interaction", "Max Activation Distance
     end
     saveSettings()
 end)
+
+-- Register every prompt in Workspace. Do not limit discovery to stand folders:
+-- some tools/items (including Detector) may be parented directly to Workspace.
 for _, object in ipairs(Workspace:GetDescendants()) do
-    if object:IsA("ProximityPrompt") and isSupportedStandItemPrompt(object) then
+    if object:IsA("ProximityPrompt") then
         applyInstantPrompt(object)
     end
 end
+
 promptAddedConnection = Workspace.DescendantAdded:Connect(function(object)
     if object:IsA("ProximityPrompt") then
         task.defer(function()
-            if object.Parent and isSupportedStandItemPrompt(object) then
-                applyInstantPrompt(object)
-            end
+            if object.Parent then applyInstantPrompt(object) end
         end)
     end
 end)
