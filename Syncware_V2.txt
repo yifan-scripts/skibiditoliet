@@ -2408,6 +2408,12 @@ glassTransparency = type(settingStore and settingStore.GlassTransparency) == "nu
 glassBlur = type(settingStore and settingStore.GlassBlur) == "number" and math.clamp(settingStore.GlassBlur, 0, 24) or 0
 glassBorderOpacity = type(settingStore and settingStore.GlassBorderOpacity) == "number" and math.clamp(settingStore.GlassBorderOpacity, 0, 1) or 0.25
 
+-- Proximity prompt preferences (persisted independently from the toggle).
+proximityHoldDuration = type(settingStore and settingStore.ProximityHoldDuration) == "number"
+    and math.clamp(settingStore.ProximityHoldDuration, 0, 1) or 1
+proximityMaxDistance = type(settingStore and settingStore.ProximityMaxDistance) == "number"
+    and math.clamp(settingStore.ProximityMaxDistance, 5, 10) or 5
+
 Lighting = game:GetService("Lighting")
 TeleportService = game:GetService("TeleportService")
 originalBrightness = Lighting.Brightness
@@ -2576,6 +2582,8 @@ function saveSettings()
     settingStore.GlassTransparency = glassTransparency
     settingStore.GlassBlur = glassBlur
     settingStore.GlassBorderOpacity = glassBorderOpacity
+    settingStore.ProximityHoldDuration = proximityHoldDuration
+    settingStore.ProximityMaxDistance = proximityMaxDistance
     settingStore.GunSkin = selectedGunSkin or "Reset"
     settingStore.FistsSkin = selectedFistsSkin or "Reset"
     local savedToEnvironment = false
@@ -3563,14 +3571,42 @@ function addActionButton(pageName, label, callback, danger)
     return b
 end
 
-addSection("Interaction", "Instant Prompt", "Sets ProximityPrompt hold time to zero and restores original values when disabled.")
-addToggle("Interaction", "InstantPrompt", "Instant Prompt", "Only affects prompts in this authorized experience.")
+addSection("Interaction", "Proximity Settings", "Customize prompt hold time and local activation distance. Changes apply while the toggle is ON.")
+addToggle("Interaction", "InstantPrompt", "Custom Proximity Settings", "Applies your selected values to detected prompts.")
 originalPromptHoldDurations = setmetatable({}, {__mode = "k"})
+originalPromptMaxDistances = setmetatable({}, {__mode = "k"})
 function applyInstantPrompt(prompt)
     if not prompt or not prompt:IsA("ProximityPrompt") then return end
-    if originalPromptHoldDurations[prompt] == nil then originalPromptHoldDurations[prompt] = prompt.HoldDuration end
-    prompt.HoldDuration = enabled.InstantPrompt and 0 or originalPromptHoldDurations[prompt]
+    if originalPromptHoldDurations[prompt] == nil then
+        originalPromptHoldDurations[prompt] = prompt.HoldDuration
+        originalPromptMaxDistances[prompt] = prompt.MaxActivationDistance
+    end
+    if enabled.InstantPrompt then
+        prompt.HoldDuration = proximityHoldDuration
+        prompt.MaxActivationDistance = proximityMaxDistance
+    else
+        prompt.HoldDuration = originalPromptHoldDurations[prompt]
+        prompt.MaxActivationDistance = originalPromptMaxDistances[prompt]
+    end
 end
+setProximityHoldDuration = addValueSlider("Interaction", "Activation Time (seconds)", 0, 1, 0.05, proximityHoldDuration, function(v)
+    proximityHoldDuration = v
+    if enabled.InstantPrompt then
+        for prompt in pairs(originalPromptHoldDurations) do
+            if prompt and prompt.Parent then applyInstantPrompt(prompt) end
+        end
+    end
+    saveSettings()
+end)
+setProximityMaxDistance = addValueSlider("Interaction", "Max Activation Distance (studs)", 5, 10, 0.5, proximityMaxDistance, function(v)
+    proximityMaxDistance = v
+    if enabled.InstantPrompt then
+        for prompt in pairs(originalPromptHoldDurations) do
+            if prompt and prompt.Parent then applyInstantPrompt(prompt) end
+        end
+    end
+    saveSettings()
+end)
 for _, prompt in ipairs(Workspace:GetDescendants()) do
     if prompt:IsA("ProximityPrompt") then applyInstantPrompt(prompt) end
 end
@@ -4281,7 +4317,13 @@ addActionButton("Settings", "Unload Syncware V2", function()
     restoreOriginalLighting()
     if promptAddedConnection then promptAddedConnection:Disconnect(); promptAddedConnection = nil end
     for prompt, originalDuration in pairs(originalPromptHoldDurations or {}) do
-        if prompt and prompt.Parent then pcall(function() prompt.HoldDuration = originalDuration end) end
+        if prompt and prompt.Parent then
+            pcall(function()
+                prompt.HoldDuration = originalDuration
+                local originalDistance = originalPromptMaxDistances and originalPromptMaxDistances[prompt]
+                if originalDistance ~= nil then prompt.MaxActivationDistance = originalDistance end
+            end)
+        end
     end
     if glassBlurEffect and glassBlurEffect.Parent then
         if glassBlurEffectCreated then
