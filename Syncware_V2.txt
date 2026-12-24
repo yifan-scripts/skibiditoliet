@@ -222,7 +222,10 @@ enabled = {
 
     -- Board-only privacy controls.
     StreamMode = false,
-    HideUsername = false
+    HideUsername = false,
+    AimAssist = false,
+    InstantPrompt = false,
+    AimAssistIncludeDowned = false
 }
 
 --==================================================
@@ -759,6 +762,7 @@ notificationGui.Parent = PlayerGui
 notifications = {}
 trackedBags = {}
 reportedBags = {}
+consumedBloodBagStands = setmetatable({}, {__mode = "k"})
 
 function getObjectPosition(object)
 
@@ -1352,110 +1356,72 @@ end)
 
 function formatDrankTime(elapsed)
     elapsed = math.max(0, math.floor(elapsed))
-
-    if elapsed < 60 then
-        return tostring(elapsed) .. "s"
-    end
-
-    return tostring(math.floor(elapsed / 60)) .. "m"
+    if elapsed < 60 then return tostring(elapsed) .. "s" end
+    return tostring(math.floor(elapsed / 60)) .. "m, " .. tostring(elapsed % 60) .. "s"
 end
 
-
-function showBloodBagTimer(stand, playerName)
-
-    if not stand or not stand:IsDescendantOf(Workspace) then
-        return
-    end
-
-    local adornee = stand.PrimaryPart
-        or stand:FindFirstChildWhichIsA("BasePart", true)
-
+function showBloodBagTimer(stand, player, startedAt)
+    if not stand or not stand:IsDescendantOf(Workspace) then return end
+    local adornee = stand.PrimaryPart or stand:FindFirstChildWhichIsA("BasePart", true)
     if not adornee then return end
-
     local oldLabel = bloodBagTimers[stand]
+    if oldLabel then oldLabel:Destroy(); bloodBagTimers[stand] = nil end
 
-    if oldLabel then
-        oldLabel:Destroy()
-        bloodBagTimers[stand] = nil
-    end
-
-    -- Calculate the center of the entire stand model.
     local boxCFrame = stand:GetBoundingBox()
-    local centerOffset = boxCFrame.Position - adornee.Position
-
     local billboard = Instance.new("BillboardGui")
     billboard.Name = "YifanBloodBagTimer"
     billboard.Adornee = adornee
-    billboard.Size = UDim2.fromOffset(260, 32)
-    billboard.StudsOffsetWorldSpace = centerOffset
+    billboard.Size = UDim2.fromOffset(260, 46)
+    billboard.StudsOffsetWorldSpace = boxCFrame.Position - adornee.Position
     billboard.AlwaysOnTop = false
     billboard.MaxDistance = 35
     billboard.LightInfluence = 0
     billboard.Parent = stand
 
-    local label = Instance.new("TextLabel")
-    label.Name = "TimerText"
-    label.Size = UDim2.fromScale(1, 1)
-    label.BackgroundTransparency = 1
-    label.BorderSizePixel = 0
-    label.Font = Enum.Font.GothamBold
-    label.TextSize = 16
-    label.TextColor3 = Color3.new(1, 1, 1)
-    label.TextStrokeColor3 = Color3.new(0, 0, 0)
-    label.TextStrokeTransparency = 0.15
-    label.TextXAlignment = Enum.TextXAlignment.Center
-    label.TextYAlignment = Enum.TextYAlignment.Center
-    label.Text = playerName .. " drank 0s ago"
-    label.Parent = billboard
+    local nameLabel = Instance.new("TextLabel")
+    nameLabel.Name = "PlayerName"
+    nameLabel.BackgroundTransparency = 1
+    nameLabel.Size = UDim2.new(1, 0, 0, 22)
+    nameLabel.Font = Enum.Font.GothamBold
+    nameLabel.TextSize = 14
+    nameLabel.TextColor3 = (player and player.Character) and getPlayerColor(player.Character) or Color3.new(1, 1, 1)
+    nameLabel.TextStrokeColor3 = Color3.new(0, 0, 0)
+    nameLabel.TextStrokeTransparency = 0.15
+    nameLabel.Text = player and player.Name or "Someone"
+    nameLabel.Parent = billboard
 
+    local timerLabel = Instance.new("TextLabel")
+    timerLabel.Name = "ElapsedTime"
+    timerLabel.BackgroundTransparency = 1
+    timerLabel.Position = UDim2.fromOffset(0, 22)
+    timerLabel.Size = UDim2.new(1, 0, 0, 20)
+    timerLabel.Font = Enum.Font.Gotham
+    timerLabel.TextSize = 12
+    timerLabel.TextColor3 = Color3.fromRGB(235, 230, 242)
+    timerLabel.TextStrokeColor3 = Color3.new(0, 0, 0)
+    timerLabel.TextStrokeTransparency = 0.2
+    timerLabel.Parent = billboard
     bloodBagTimers[stand] = billboard
 
-    -- Remove timer when the blood bag returns in a new round.
     local respawnConnection
-
     respawnConnection = stand.ChildAdded:Connect(function(child)
-
-        if child.Name == "blood_bag_together"
-            and child:IsA("Model") then
-
-            respawnConnection:Disconnect()
-            respawnConnection = nil
-
-            if bloodBagTimers[stand] == billboard then
-                bloodBagTimers[stand] = nil
-            end
-
+        if child.Name == "blood_bag_together" and child:IsA("Model") then
+            if respawnConnection then respawnConnection:Disconnect(); respawnConnection = nil end
+            consumedBloodBagStands[stand] = nil
+            if bloodBagTimers[stand] == billboard then bloodBagTimers[stand] = nil end
             billboard:Destroy()
         end
     end)
 
-    local startedAt = os.clock()
-
+    startedAt = startedAt or os.clock()
     task.spawn(function()
-
-        while billboard.Parent
-            and stand:IsDescendantOf(Workspace) do
-
-            local elapsed = os.clock() - startedAt
-
-            label.Text = playerName .. " drank "
-                .. formatDrankTime(elapsed) .. " ago"
-
+        while billboard.Parent and stand:IsDescendantOf(Workspace) do
+            timerLabel.Text = formatDrankTime(os.clock() - startedAt) .. " ago"
             task.wait(1)
         end
-
-        if respawnConnection then
-            respawnConnection:Disconnect()
-            respawnConnection = nil
-        end
-
-        if bloodBagTimers[stand] == billboard then
-            bloodBagTimers[stand] = nil
-        end
-
-        if billboard.Parent then
-            billboard:Destroy()
-        end
+        if respawnConnection then respawnConnection:Disconnect(); respawnConnection = nil end
+        if bloodBagTimers[stand] == billboard then bloodBagTimers[stand] = nil end
+        if billboard.Parent then billboard:Destroy() end
     end)
 end
 
@@ -1512,6 +1478,7 @@ Workspace.DescendantRemoving:Connect(function(object)
         return
     end
 
+    local removalTimestamp = os.clock()
     task.defer(function()
 
         if object:IsDescendantOf(Workspace) then
@@ -1562,7 +1529,19 @@ stand = info.stand
                 reportedBags[bag] = true
 
                 if stand then
-                    removeHighlight(stand)
+                    if isPhaseReset then
+                        removeHighlight(stand)
+                    else
+                        consumedBloodBagStands[stand] = true
+                        if enabled.BloodBags then
+                            addHighlight(stand, "BloodBags")
+                            local h = highlights[stand]
+                            if h then
+                                h.OutlineColor = Color3.fromRGB(135, 135, 145)
+                                h.FillColor = Color3.fromRGB(135, 135, 145)
+                            end
+                        end
+                    end
                 end
 
                 if isPhaseReset then
@@ -1579,7 +1558,7 @@ stand = info.stand
                     -- Count this collection for suspected-infected detection.
                     recordBloodBagCollection(player)
 
-                    showBloodBagTimer(stand, playerName)
+                    showBloodBagTimer(stand, player, removalTimestamp)
                     notify(player)
                 end
 
@@ -1798,6 +1777,16 @@ function scanMap(map)
     if not map then return end
 
     for _, object in ipairs(map:GetDescendants()) do
+
+        if object:IsA("Model") and object.Name == "blood_bag_stand" and enabled.BloodBags
+            and consumedBloodBagStands[object] and not object:FindFirstChild("blood_bag_together") then
+            addHighlight(object, "BloodBags")
+            local h = highlights[object]
+            if h then
+                h.OutlineColor = Color3.fromRGB(135, 135, 145)
+                h.FillColor = Color3.fromRGB(135, 135, 145)
+            end
+        end
 
         if object:IsA("Model") then
 
@@ -2231,6 +2220,12 @@ Workspace.DescendantAdded:Connect(function(object)
 
         task.defer(function()
             trackBloodBag(object)
+            local stand = object.Parent
+            if stand and stand:IsA("Model") and stand.Name == "blood_bag_stand" then
+                consumedBloodBagStands[stand] = nil
+                removeHighlight(stand)
+                if enabled.BloodBags then addHighlight(stand, "BloodBags") end
+            end
         end)
     end
 
@@ -2590,6 +2585,37 @@ panelGradient.Color = ColorSequence.new({
 panelGradient.Rotation = 25
 panelGradient.Parent = panel
 
+glassTintLayer = Instance.new("Frame")
+glassTintLayer.Name = "GlassTintLayer"
+glassTintLayer.Size = UDim2.fromScale(1, 1)
+glassTintLayer.BackgroundColor3 = Color3.fromRGB(112, 82, 158)
+glassTintLayer.BackgroundTransparency = 0.90
+glassTintLayer.BorderSizePixel = 0
+glassTintLayer.Active = false
+glassTintLayer.ZIndex = panel.ZIndex
+glassTintLayer.Parent = panel
+Instance.new("UICorner", glassTintLayer).CornerRadius = UDim.new(0, 22)
+glassTintGradient = Instance.new("UIGradient")
+glassTintGradient.Rotation = 90
+glassTintGradient.Transparency = NumberSequence.new({
+    NumberSequenceKeypoint.new(0, 0.55),
+    NumberSequenceKeypoint.new(0.3, 0.84),
+    NumberSequenceKeypoint.new(1, 1)
+})
+glassTintGradient.Parent = glassTintLayer
+
+glassTopReflection = Instance.new("Frame")
+glassTopReflection.Name = "GlassTopReflection"
+glassTopReflection.Position = UDim2.fromOffset(3, 1)
+glassTopReflection.Size = UDim2.new(1, -6, 0, 2)
+glassTopReflection.BackgroundColor3 = Color3.fromRGB(222, 205, 255)
+glassTopReflection.BackgroundTransparency = 0.82
+glassTopReflection.BorderSizePixel = 0
+glassTopReflection.Active = false
+glassTopReflection.ZIndex = panel.ZIndex
+glassTopReflection.Parent = panel
+Instance.new("UICorner", glassTopReflection).CornerRadius = UDim.new(1, 0)
+
 sidebar = Instance.new("Frame")
 sidebar.Size = UDim2.new(0, 190, 1, -16)
 sidebar.Position = UDim2.fromOffset(8, 8)
@@ -2750,17 +2776,6 @@ pageSubtitle.TextSize = 10
 pageSubtitle.TextXAlignment = Enum.TextXAlignment.Left
 pageSubtitle.Parent = topBar
 
-minimize = Instance.new("TextButton")
-minimize.Size = UDim2.fromOffset(54, 28)
-minimize.Position = UDim2.new(1, -98, 0, 13)
-minimize.BackgroundColor3 = SPX_CARD
-minimize.Text = "hide"
-minimize.TextColor3 = SPX_TEXT
-minimize.Font = Enum.Font.GothamBold
-minimize.TextSize = 11
-minimize.Parent = topBar
-Instance.new("UICorner", minimize).CornerRadius = UDim.new(0, 8)
-
 unload = Instance.new("TextButton")
 unload.Size = UDim2.fromOffset(30, 30)
 unload.Position = UDim2.new(1, -36, 0, 12)
@@ -2784,8 +2799,9 @@ floatingReopen.Visible = true
 floatingReopen.Parent = spxGui
 Instance.new("UICorner", floatingReopen).CornerRadius = UDim.new(0, 16)
 floatingStroke = Instance.new("UIStroke")
-floatingStroke.Color = SPX_ACCENT
-floatingStroke.Thickness = 1.5
+floatingStroke.Color = Color3.fromRGB(104, 78, 139)
+floatingStroke.Transparency = 0.48
+floatingStroke.Thickness = 1
 floatingStroke.Parent = floatingReopen
 
 pageHolder = Instance.new("Frame")
@@ -2802,6 +2818,8 @@ tabInfo = {
     {"Overview", "⌂", "Session overview and quick status"},
     {"Players", "◎", "Player ESP and suspect detection"},
     {"Skin Changer", "◈", "Local cosmetic viewmodel testing"},
+    {"Aim Assist", "◎", "Authorized experience camera assistance"},
+    {"Interaction", "⌁", "Proximity prompt and voice options"},
     {"Items", "▣", "Pickups and map objects"},
     {"World", "◇", "Map and world information"},
     {"Stands", "✧", "Individual item stand ESP"},
@@ -3015,6 +3033,14 @@ function addToggle(pageName, key, label, description, previewColor)
             if enabled.Medkits then scanAllMedkits() else clearCategory("Medkits") end
         elseif key == "StreamMode" or key == "HideUsername" then
             refreshPlayerBoardNames()
+        elseif key == "InstantPrompt" then
+            for prompt in pairs(originalPromptHoldDurations or {}) do
+                if prompt and prompt.Parent then applyInstantPrompt(prompt) end
+            end
+        elseif key == "AimAssistIncludeDowned" then
+            includeDownedTargets = enabled.AimAssistIncludeDowned == true
+            settingStore.AimAssistIncludeDowned = includeDownedTargets
+            saveSettings()
         elseif key == "BloodBags" or key == "Ammo" or key == "Breakers" then
             if enabled[key] then
                 for _, mapName in ipairs(MAP_NAMES) do
@@ -3060,8 +3086,7 @@ addToggle("Privacy", "StreamMode", "Streamer Mode", "Randomizes every player's b
 addToggle("Privacy", "HideUsername", "Hide Username", "Randomizes only your own board name; everyone else stays unchanged.")
 addSection("Settings", "General Settings", "Settings save automatically when supported; manual saving is also available.")
 
--- Client-local lighting controls. Settings are re-applied after game phase changes.
-applyLightingSettings()
+
 function addValueSlider(pageName, labelText, minimum, maximum, step, initialValue, callback, accentRole)
     local card = Instance.new("Frame")
     card.Size = UDim2.new(1, -4, 0, 58)
@@ -3385,7 +3410,14 @@ function applyGlassSettings()
     panel.BackgroundColor3 = mixColor(Color3.fromRGB(17, 15, 24), primaryThemeColor or SPX_ACCENT, 0.16)
     sidebar.BackgroundColor3 = mixColor(Color3.fromRGB(23, 19, 32), secondaryThemeColor or SPX_ACCENT, 0.12)
     topBar.BackgroundColor3 = mixColor(SPX_PANEL, primaryThemeColor or SPX_ACCENT, 0.12)
-    panel.BackgroundTransparency = glassTransparency
+    panel.BackgroundTransparency = math.clamp(glassTransparency + 0.04, 0.05, 0.82)
+    if glassTintLayer then
+        glassTintLayer.BackgroundColor3 = mixColor(Color3.fromRGB(80, 58, 120), primaryThemeColor or SPX_ACCENT, 0.24)
+        glassTintLayer.BackgroundTransparency = math.clamp(0.94 - glassBorderOpacity * 0.08, 0.82, 0.96)
+    end
+    if glassTopReflection then
+        glassTopReflection.BackgroundTransparency = math.clamp(0.92 - glassBorderOpacity * 0.18, 0.68, 0.94)
+    end
     sidebar.BackgroundTransparency = math.clamp(glassTransparency + 0.05, 0, 0.9)
     topBar.BackgroundTransparency = math.clamp(glassTransparency + 0.03, 0, 0.9)
     panelOutline.Transparency = 1 - glassBorderOpacity
@@ -3480,6 +3512,126 @@ function addActionButton(pageName, label, callback, danger)
     b.MouseButton1Click:Connect(callback)
     return b
 end
+
+-- Aim Assist uses local camera movement only; no remote calls or hit-result edits.
+aimAssistRange = type(settingStore.AimAssistRange) == "number" and math.clamp(settingStore.AimAssistRange, 20, 500) or 180
+aimAssistFov = type(settingStore.AimAssistFov) == "number" and math.clamp(settingStore.AimAssistFov, 20, 300) or 110
+aimAssistSmooth = type(settingStore.AimAssistSmooth) == "number" and math.clamp(settingStore.AimAssistSmooth, 1, 20) or 8
+includeDownedTargets = settingStore.AimAssistIncludeDowned == true
+addSection("Aim Assist", "Camera Assistance", "Hold right mouse to gently center the camera on a valid target.")
+addToggle("Aim Assist", "AimAssist", "Enable Aim Assist", "Only active while right mouse is held.")
+setAimAssistRange = addValueSlider("Aim Assist", "Maximum Range", 20, 500, 5, aimAssistRange, function(v)
+    aimAssistRange = v; settingStore.AimAssistRange = v; saveSettings()
+end)
+setAimAssistFov = addValueSlider("Aim Assist", "Screen FOV", 20, 300, 5, aimAssistFov, function(v)
+    aimAssistFov = v; settingStore.AimAssistFov = v; saveSettings()
+end)
+setAimAssistSmooth = addValueSlider("Aim Assist", "Smoothing", 1, 20, 1, aimAssistSmooth, function(v)
+    aimAssistSmooth = v; settingStore.AimAssistSmooth = v; saveSettings()
+end)
+addToggle("Aim Assist", "AimAssistIncludeDowned", "Include Downed Targets", "Off by default; uses Downed / IsDowned character attributes.")
+
+addSection("Interaction", "Instant Prompt", "Sets ProximityPrompt hold time to zero and restores original values when disabled.")
+addToggle("Interaction", "InstantPrompt", "Instant Prompt", "Only affects prompts in this authorized experience.")
+originalPromptHoldDurations = setmetatable({}, {__mode = "k"})
+function applyInstantPrompt(prompt)
+    if not prompt or not prompt:IsA("ProximityPrompt") then return end
+    if originalPromptHoldDurations[prompt] == nil then originalPromptHoldDurations[prompt] = prompt.HoldDuration end
+    prompt.HoldDuration = enabled.InstantPrompt and 0 or originalPromptHoldDurations[prompt]
+end
+for _, prompt in ipairs(Workspace:GetDescendants()) do
+    if prompt:IsA("ProximityPrompt") then applyInstantPrompt(prompt) end
+end
+promptAddedConnection = Workspace.DescendantAdded:Connect(function(object)
+    if object:IsA("ProximityPrompt") then task.defer(function() if object.Parent then applyInstantPrompt(object) end end) end
+end)
+
+-- Client-local lighting controls. Settings are re-applied after game phase changes.
+applyLightingSettings()
+
+-- Local camera assist: target selection uses range, screen FOV, line of sight and downed eligibility.
+aimAssistRunService = game:GetService("RunService")
+function getAimAssistTarget(camera)
+    local center = camera.ViewportSize / 2
+    local bestPlayer, bestDistance
+    for _, player in ipairs(Players:GetPlayers()) do
+        if player ~= LocalPlayer and not (LocalPlayer.Team and player.Team == LocalPlayer.Team) then
+            local character = player.Character
+            local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+            local root = character and character:FindFirstChild("HumanoidRootPart")
+            local downed = character and (character:GetAttribute("Downed") == true or character:GetAttribute("IsDowned") == true)
+            if humanoid and root and humanoid.Health > 0 and (includeDownedTargets or not downed) then
+                local worldDistance = (root.Position - camera.CFrame.Position).Magnitude
+                local point, visible = camera:WorldToViewportPoint(root.Position)
+                if visible and point.Z > 0 and worldDistance <= aimAssistRange then
+                    local screenDistance = (Vector2.new(point.X, point.Y) - center).Magnitude
+                    if screenDistance <= aimAssistFov and (not bestDistance or screenDistance < bestDistance) then
+                        local params = RaycastParams.new()
+                        params.FilterType = Enum.RaycastFilterType.Exclude
+                        params.FilterDescendantsInstances = {LocalPlayer.Character, camera}
+                        local hit = Workspace:Raycast(camera.CFrame.Position, root.Position - camera.CFrame.Position, params)
+                        if not hit or hit.Instance:IsDescendantOf(character) then
+                            bestPlayer, bestDistance = player, screenDistance
+                        end
+                    end
+                end
+            end
+        end
+    end
+    return bestPlayer
+end
+aimAssistTarget = nil
+nextAimAssistScan = 0
+aimAssistRenderConnection = aimAssistRunService.RenderStepped:Connect(function(dt)
+    if not enabled.AimAssist or not UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton2) then
+        aimAssistTarget = nil
+        return
+    end
+    local camera = Workspace.CurrentCamera
+    if not camera then return end
+    local now = os.clock()
+    if now >= nextAimAssistScan then
+        aimAssistTarget = getAimAssistTarget(camera)
+        nextAimAssistScan = now + 0.10
+    end
+    local root = aimAssistTarget and aimAssistTarget.Character and aimAssistTarget.Character:FindFirstChild("HumanoidRootPart")
+    if root then
+        local goal = CFrame.lookAt(camera.CFrame.Position, root.Position)
+        camera.CFrame = camera.CFrame:Lerp(goal, math.clamp((dt * 60) / aimAssistSmooth, 0, 1))
+    end
+end)
+
+-- Voice changer support check. It deliberately does not alter audio wires or call internal Roblox remotes.
+addSection("Interaction", "Voice Changer", "Checks the existing VoiceFx modules and local mic route without changing audio connections.")
+voiceFxStatusLabel = Instance.new("TextLabel")
+voiceFxStatusLabel.Size = UDim2.new(1, -4, 0, 42)
+voiceFxStatusLabel.BackgroundTransparency = 1
+voiceFxStatusLabel.TextColor3 = SPX_MUTED
+voiceFxStatusLabel.Font = Enum.Font.Gotham
+voiceFxStatusLabel.TextSize = 10
+voiceFxStatusLabel.TextWrapped = true
+voiceFxStatusLabel.Text = "Voice FX: support not checked"
+voiceFxStatusLabel.Parent = pages.Interaction
+addActionButton("Interaction", "Check Voice Changer Support", function()
+    local rs = game:GetService("ReplicatedStorage")
+    local okConfig = pcall(function() return require(rs:WaitForChild("VoiceFxConfig", 2)) end)
+    local okModule, module = pcall(function() return require(rs:WaitForChild("VoiceFx", 2)) end)
+    local mic, emitter
+    local character = LocalPlayer.Character
+    if character then
+        for _, item in ipairs(character:GetDescendants()) do
+            if item:IsA("AudioDeviceInput") then mic = item end
+            if item:IsA("AudioEmitter") then emitter = item end
+        end
+    end
+    if okConfig and okModule and type(module) == "table" and type(module.insert) == "function" and mic and emitter then
+        voiceFxStatusLabel.Text = "Voice FX: modules and audio objects found; game's outgoing-mic activation path remains unconfirmed. No change made."
+    elseif not okConfig or not okModule then
+        voiceFxStatusLabel.Text = "Voice FX: experience modules unavailable."
+    else
+        voiceFxStatusLabel.Text = "Voice FX: no supported local mic-to-emitter route found. No audio connections changed."
+    end
+end)
 
 --==================================================
 -- LOCAL SKIN CHANGER (CATALOG-COMPLETE VIEWMODEL SELECTION)
@@ -3775,7 +3927,7 @@ for _, entry in ipairs(LEVEL_ROAD_GUN_SKINS) do
     end
 end
 
-addSection("Skin Changer", "Dev Exclusive", "Vaulted developer-exclusive pistol finishes, kept separate from the regular catalog.")
+addSection("Skin Changer", "Gun Exclusive ", "Vaulted developer-exclusive pistol finishes, kept separate from the regular catalog.")
 for _, skinId in ipairs(VAULTED_GUN_SKIN_ORDER) do
     local skin = GUN_SKIN_TESTS[skinId]
     local button = addActionButton("Skin Changer", skin.label .. " • " .. skin.rarity, function()
@@ -3986,7 +4138,14 @@ end
 
 setupSkinToolMonitoring(LocalPlayer.Character)
 LocalPlayer.CharacterAdded:Connect(function(character)
-    task.defer(function() setupSkinToolMonitoring(character) end)
+    task.defer(function()
+        setupSkinToolMonitoring(character)
+        if selectedFistsSkin and selectedFistsSkin ~= "Reset" and FISTS_SKIN_BY_ID and FISTS_SKIN_BY_ID[selectedFistsSkin] then
+            pcall(function() LocalPlayer:SetAttribute("FistsSkin", selectedFistsSkin) end)
+        end
+        task.wait(0.2)
+        refreshLocalSkinTools()
+    end)
 end)
 LocalPlayer.ChildAdded:Connect(function(child)
     if child:IsA("Backpack") then watchSkinToolContainer(child) end
@@ -4164,6 +4323,12 @@ end)
 addActionButton("Settings", "Unload Syncware V2", function()
     disconnectPlayerBoardConnections()
     restoreOriginalLighting()
+    enabled.AimAssist = false
+    if aimAssistRenderConnection then aimAssistRenderConnection:Disconnect(); aimAssistRenderConnection = nil end
+    if promptAddedConnection then promptAddedConnection:Disconnect(); promptAddedConnection = nil end
+    for prompt, originalDuration in pairs(originalPromptHoldDurations or {}) do
+        if prompt and prompt.Parent then pcall(function() prompt.HoldDuration = originalDuration end) end
+    end
     if glassBlurEffect and glassBlurEffect.Parent then
         if glassBlurEffectCreated then
             glassBlurEffect:Destroy()
@@ -4458,7 +4623,7 @@ task.spawn(function()
         end
 
         if hasSpecialTargetToggleEnabled()
-            and now - lastSpecialFallback >= 2 then
+            and now - lastSpecialFallback >= 4 then
 
             lastSpecialFallback = now
             scanSpecialTargets()
@@ -4564,7 +4729,7 @@ function showPanel()
     scaleTween:Play(); positionTween:Play(); positionTween.Completed:Wait()
     panelAnimating = false
 end
-minimize.MouseButton1Click:Connect(hidePanel)
+unload.MouseButton1Click:Connect(hidePanel)
 
 do
     local dragging = false
