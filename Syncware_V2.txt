@@ -3575,8 +3575,34 @@ addSection("Interaction", "Proximity Settings", "Customize prompt hold time and 
 addToggle("Interaction", "InstantPrompt", "Custom Proximity Settings", "Applies your selected values to detected prompts.")
 originalPromptHoldDurations = setmetatable({}, {__mode = "k"})
 originalPromptMaxDistances = setmetatable({}, {__mode = "k"})
+
+-- Only prompts beneath the StandItem child of the three supported stands
+-- qualify. The stand model itself and all unrelated prompts are excluded.
+STAND_ITEM_STAND_NAMES = {
+    Stand_Camera = true,
+    Stand_Syringe = true,
+    Stand_Detector = true,
+}
+
+function isSupportedStandItemPrompt(prompt)
+    if not prompt or not prompt:IsA("ProximityPrompt") then return false end
+    local ancestor = prompt.Parent
+    while ancestor and ancestor ~= Workspace do
+        if ancestor.Name == "StandItem" then
+            local stand = ancestor.Parent
+            return stand ~= nil
+                and STAND_ITEM_STAND_NAMES[stand.Name] == true
+                and stand.Parent ~= nil
+                and stand.Parent.Name == "ItemStands"
+                and stand:IsDescendantOf(Workspace)
+        end
+        ancestor = ancestor.Parent
+    end
+    return false
+end
+
 function applyInstantPrompt(prompt)
-    if not prompt or not prompt:IsA("ProximityPrompt") then return end
+    if not isSupportedStandItemPrompt(prompt) then return end
     if originalPromptHoldDurations[prompt] == nil then
         originalPromptHoldDurations[prompt] = prompt.HoldDuration
         originalPromptMaxDistances[prompt] = prompt.MaxActivationDistance
@@ -3607,11 +3633,19 @@ setProximityMaxDistance = addValueSlider("Interaction", "Max Activation Distance
     end
     saveSettings()
 end)
-for _, prompt in ipairs(Workspace:GetDescendants()) do
-    if prompt:IsA("ProximityPrompt") then applyInstantPrompt(prompt) end
+for _, object in ipairs(Workspace:GetDescendants()) do
+    if object:IsA("ProximityPrompt") and isSupportedStandItemPrompt(object) then
+        applyInstantPrompt(object)
+    end
 end
 promptAddedConnection = Workspace.DescendantAdded:Connect(function(object)
-    if object:IsA("ProximityPrompt") then task.defer(function() if object.Parent then applyInstantPrompt(object) end end) end
+    if object:IsA("ProximityPrompt") then
+        task.defer(function()
+            if object.Parent and isSupportedStandItemPrompt(object) then
+                applyInstantPrompt(object)
+            end
+        end)
+    end
 end)
 
 -- Client-local lighting controls. Settings are re-applied after game phase changes.
@@ -3793,14 +3827,25 @@ function applySelectedSkinToTool(tool)
         }
     end
 
+    local expectedViewModel
+    local expectedOwner
     local skin = GUN_SKIN_TESTS[selectedGunSkin]
     if skin and skin.viewModel then
-        tool:SetAttribute("ownViewModel", skin.viewModel)
-        tool:SetAttribute("SkinOwner", LocalPlayer.UserId)
+        expectedViewModel = skin.viewModel
+        expectedOwner = LocalPlayer.UserId
     else
         local original = originalSkinAttributes[tool]
-        tool:SetAttribute("ownViewModel", original.ownViewModel)
-        tool:SetAttribute("SkinOwner", original.skinOwner)
+        expectedViewModel = original.ownViewModel
+        expectedOwner = original.skinOwner
+    end
+
+    -- Avoid redundant writes. This also lets the watchers below correct a
+    -- game-side reset after the tool is created or equipped.
+    if tool:GetAttribute("ownViewModel") ~= expectedViewModel then
+        tool:SetAttribute("ownViewModel", expectedViewModel)
+    end
+    if tool:GetAttribute("SkinOwner") ~= expectedOwner then
+        tool:SetAttribute("SkinOwner", expectedOwner)
     end
 end
 
@@ -4093,11 +4138,36 @@ do
         end
     end
 
-    if selectedFistsSkin ~= "Reset" then
-        pcall(function()
-            LocalPlayer:SetAttribute("FistsSkin", selectedFistsSkin)
-        end)
+    function applySelectedFistsSkin()
+        local targetSkin = selectedFistsSkin == "Reset" and originalFistsSkin or selectedFistsSkin
+        if LocalPlayer:GetAttribute("FistsSkin") ~= targetSkin then
+            pcall(function()
+                LocalPlayer:SetAttribute("FistsSkin", targetSkin)
+            end)
+        end
     end
+
+    applySelectedFistsSkin()
+    -- Some game startup code initializes the character/viewmodel after this
+    -- script. Re-apply after those initialization passes as well.
+    task.spawn(function()
+        task.wait(0.35)
+        applySelectedFistsSkin()
+        task.wait(0.85)
+        applySelectedFistsSkin()
+    end)
+    LocalPlayer:GetAttributeChangedSignal("FistsSkin"):Connect(function()
+        if not applyingSavedFistsSkin then
+            local targetSkin = selectedFistsSkin == "Reset" and originalFistsSkin or selectedFistsSkin
+            if LocalPlayer:GetAttribute("FistsSkin") ~= targetSkin then
+                applyingSavedFistsSkin = true
+                task.defer(function()
+                    applySelectedFistsSkin()
+                    applyingSavedFistsSkin = false
+                end)
+            end
+        end
+    end)
     updateFistsSkinStatus()
     updateFistsSkinButtonStates()
 
@@ -4108,17 +4178,40 @@ do
     end
 end
 
+skinToolApplyConnections = setmetatable({}, {__mode = "k"})
+function watchSkinTool(tool)
+    if not isSupportedPistolTool(tool) or skinToolApplyConnections[tool] then return end
+    local connections = {}
+    skinToolApplyConnections[tool] = connections
+
+    local function reapply()
+        task.defer(function()
+            if tool and tool.Parent and isSupportedPistolTool(tool) then
+                applySelectedSkinToTool(tool)
+            end
+        end)
+    end
+
+    table.insert(connections, tool.Equipped:Connect(function()
+        reapply()
+        task.delay(0.15, reapply)
+    end))
+    table.insert(connections, tool:GetAttributeChangedSignal("ownViewModel"):Connect(reapply))
+    table.insert(connections, tool:GetAttributeChangedSignal("SkinOwner"):Connect(reapply))
+    reapply()
+end
+
 function watchSkinToolContainer(container)
     if not container or skinToolConnections[container] then return end
     skinToolConnections[container] = container.ChildAdded:Connect(function(child)
         if isSupportedPistolTool(child) then
             task.defer(function()
-                if child.Parent == container then applySelectedSkinToTool(child) end
+                if child.Parent == container then watchSkinTool(child) end
             end)
         end
     end)
     for _, child in ipairs(container:GetChildren()) do
-        applySelectedSkinToTool(child)
+        if isSupportedPistolTool(child) then watchSkinTool(child) end
     end
 end
 
@@ -4132,10 +4225,14 @@ setupSkinToolMonitoring(LocalPlayer.Character)
 LocalPlayer.CharacterAdded:Connect(function(character)
     task.defer(function()
         setupSkinToolMonitoring(character)
-        if selectedFistsSkin and selectedFistsSkin ~= "Reset" and FISTS_SKIN_BY_ID and FISTS_SKIN_BY_ID[selectedFistsSkin] then
-            pcall(function() LocalPlayer:SetAttribute("FistsSkin", selectedFistsSkin) end)
+        if applySelectedFistsSkin then
+            applySelectedFistsSkin()
+            task.wait(0.25)
+            applySelectedFistsSkin()
         end
         task.wait(0.2)
+        refreshLocalSkinTools()
+        task.wait(0.35)
         refreshLocalSkinTools()
     end)
 end)
