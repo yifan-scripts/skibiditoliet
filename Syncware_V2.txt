@@ -223,9 +223,7 @@ enabled = {
     -- Board-only privacy controls.
     StreamMode = false,
     HideUsername = false,
-    AimAssist = false,
-    InstantPrompt = false,
-    AimAssistIncludeDowned = false
+    InstantPrompt = false
 }
 
 --==================================================
@@ -2376,9 +2374,12 @@ settingStore = {}
 -- Prefer executor file storage for persistence across full script restarts;
 -- retain getgenv as a session fallback when file APIs are unavailable.
 pcall(function()
-    if type(readfile) == "function" and type(isfile) == "function" and isfile(SETTINGS_FILE) then
-        local decoded = HttpService:JSONDecode(readfile(SETTINGS_FILE))
-        if type(decoded) == "table" then settingStore = decoded end
+    if type(readfile) == "function" then
+        local rawSettings = readfile(SETTINGS_FILE)
+        if type(rawSettings) == "string" and rawSettings ~= "" then
+            local decoded = HttpService:JSONDecode(rawSettings)
+            if type(decoded) == "table" then settingStore = decoded end
+        end
     end
 end)
 pcall(function()
@@ -2577,19 +2578,28 @@ function saveSettings()
     settingStore.GlassBorderOpacity = glassBorderOpacity
     settingStore.GunSkin = selectedGunSkin or "Reset"
     settingStore.FistsSkin = selectedFistsSkin or "Reset"
+    local savedToEnvironment = false
     pcall(function()
         if type(getgenv) == "function" then
-            getgenv().__SYNCWARE_V2_SETTINGS = settingStore
+            local env = getgenv()
+            env.__SYNCWARE_V2_SETTINGS = table.clone(settingStore)
+            savedToEnvironment = true
         end
     end)
     local savedToFile = false
     pcall(function()
         if type(writefile) == "function" then
-            writefile(SETTINGS_FILE, HttpService:JSONEncode(settingStore))
-            savedToFile = true
+            local encoded = HttpService:JSONEncode(settingStore)
+            writefile(SETTINGS_FILE, encoded)
+            if type(readfile) == "function" then
+                local verification = HttpService:JSONDecode(readfile(SETTINGS_FILE))
+                savedToFile = type(verification) == "table"
+            else
+                savedToFile = true
+            end
         end
     end)
-    return savedToFile
+    return savedToFile or savedToEnvironment
 end
 
 spxGui = Instance.new("ScreenGui")
@@ -2863,8 +2873,7 @@ tabInfo = {
     {"Overview", "⌂", "Session overview and quick status"},
     {"Players", "◎", "Player ESP and suspect detection"},
     {"Skin Changer", "◈", "Local cosmetic viewmodel testing"},
-    {"Aim Assist", "◎", "Authorized experience camera assistance"},
-    {"Interaction", "⌁", "Proximity prompt and voice options"},
+    {"Interaction", "⌁", "Proximity prompt utilities"},
     {"Items", "▣", "Pickups and map objects"},
     {"World", "◇", "Map and world information"},
     {"Stands", "✧", "Individual item stand ESP"},
@@ -3082,8 +3091,6 @@ function addToggle(pageName, key, label, description, previewColor)
             for prompt in pairs(originalPromptHoldDurations or {}) do
                 if prompt and prompt.Parent then applyInstantPrompt(prompt) end
             end
-        elseif key == "AimAssist" then
-            if updateAimAssistButtonVisibility then updateAimAssistButtonVisibility() end
         elseif key == "BloodBags" or key == "Ammo" or key == "Breakers" then
             if enabled[key] then
                 for _, mapName in ipairs(MAP_NAMES) do
@@ -3556,106 +3563,6 @@ function addActionButton(pageName, label, callback, danger)
     return b
 end
 
--- This control only shows/hides a draggable on-screen UI indicator.
--- It does not select players, steer the camera, or change weapon behavior.
-addSection("Aim Assist", "Floating UI Toggle", "Shows a draggable visual status button. No player targeting or camera control.")
-addToggle("Aim Assist", "AimAssist", "Show Floating Button", "Displays a draggable on-screen status button; visual only.")
-
--- A separate draggable status button. Tapping it changes only its visual status;
--- the main-panel toggle controls whether this button is shown at all.
-aimAssistVisualActive = true
-aimAssistFloatingButton = Instance.new("TextButton")
-aimAssistFloatingButton.Name = "SyncwareAimAssistFloatingToggle"
-aimAssistFloatingButton.Size = UDim2.fromOffset(116, 42)
-aimAssistFloatingButton.Position = UDim2.new(1, -140, 0.68, 0)
-aimAssistFloatingButton.BackgroundColor3 = SPX_CARD
-aimAssistFloatingButton.BackgroundTransparency = glassTransparency
-aimAssistFloatingButton.BorderSizePixel = 0
-aimAssistFloatingButton.Text = "AIM UI  •  ON"
-aimAssistFloatingButton.TextColor3 = SPX_TEXT
-aimAssistFloatingButton.Font = Enum.Font.GothamBold
-aimAssistFloatingButton.TextSize = 11
-aimAssistFloatingButton.Visible = enabled.AimAssist == true
-aimAssistFloatingButton.Active = true
-aimAssistFloatingButton.Parent = spxGui
-Instance.new("UICorner", aimAssistFloatingButton).CornerRadius = UDim.new(0, 11)
-aimAssistFloatingStroke = Instance.new("UIStroke")
-aimAssistFloatingStroke.Color = SPX_ACCENT
-aimAssistFloatingStroke.Transparency = 0.25
-aimAssistFloatingStroke.Thickness = 1.2
-aimAssistFloatingStroke.Parent = aimAssistFloatingButton
-
-function updateAimAssistButtonVisibility()
-    if not aimAssistFloatingButton then return end
-    aimAssistFloatingButton.Visible = enabled.AimAssist == true
-    if not enabled.AimAssist then
-        aimAssistVisualActive = true
-        aimAssistFloatingButton.Text = "AIM UI  •  ON"
-    end
-end
-
-aimAssistFloatingButton.MouseButton1Click:Connect(function()
-    aimAssistVisualActive = not aimAssistVisualActive
-    aimAssistFloatingButton.Text = aimAssistVisualActive and "AIM UI  •  ON" or "AIM UI  •  OFF"
-    aimAssistFloatingButton.BackgroundColor3 = aimAssistVisualActive and SPX_CARD or Color3.fromRGB(62, 56, 70)
-end)
-
-makeDraggable(aimAssistFloatingButton, aimAssistFloatingButton)
-updateAimAssistButtonVisibility()
-
--- Independent mobile C-key test button. This is deliberately NOT connected to
--- the Aim Assist toggle or any player/camera/weapon behavior.
-cKeyTestBusy = false
-cKeyTestButton = Instance.new("TextButton")
-cKeyTestButton.Name = "SyncwareCKeyTestButton"
-cKeyTestButton.Size = UDim2.fromOffset(116, 38)
-cKeyTestButton.Position = UDim2.new(1, -140, 0.68, 48)
-cKeyTestButton.BackgroundColor3 = SPX_CARD
-cKeyTestButton.BackgroundTransparency = glassTransparency
-cKeyTestButton.BorderSizePixel = 0
-cKeyTestButton.Text = "TEST C KEY"
-cKeyTestButton.TextColor3 = SPX_TEXT
-cKeyTestButton.Font = Enum.Font.GothamBold
-cKeyTestButton.TextSize = 11
-cKeyTestButton.Visible = true
-cKeyTestButton.Active = true
-cKeyTestButton.Parent = spxGui
-Instance.new("UICorner", cKeyTestButton).CornerRadius = UDim.new(0, 10)
-local cKeyTestStroke = Instance.new("UIStroke")
-cKeyTestStroke.Color = SPX_ACCENT
-cKeyTestStroke.Transparency = 0.3
-cKeyTestStroke.Thickness = 1.1
-cKeyTestStroke.Parent = cKeyTestButton
-
-cKeyTestButton.MouseButton1Click:Connect(function()
-    if cKeyTestBusy then return end
-    if type(keypress) ~= "function" or type(keyrelease) ~= "function" then
-        cKeyTestButton.Text = "KEY API N/A"
-        task.delay(1.5, function()
-            if cKeyTestButton and cKeyTestButton.Parent then cKeyTestButton.Text = "TEST C KEY" end
-        end)
-        return
-    end
-
-    cKeyTestBusy = true
-    cKeyTestButton.Text = "SENDING C..."
-    task.spawn(function()
-        local pressed = pcall(function() keypress(Enum.KeyCode.C) end)
-        if pressed then
-            task.wait(0.08)
-            pcall(function() keyrelease(Enum.KeyCode.C) end)
-        end
-        if cKeyTestButton and cKeyTestButton.Parent then
-            cKeyTestButton.Text = pressed and "C SENT" or "KEY ERROR"
-            task.wait(1.2)
-            if cKeyTestButton and cKeyTestButton.Parent then cKeyTestButton.Text = "TEST C KEY" end
-        end
-        cKeyTestBusy = false
-    end)
-end)
-
-makeDraggable(cKeyTestButton, cKeyTestButton)
-
 addSection("Interaction", "Instant Prompt", "Sets ProximityPrompt hold time to zero and restores original values when disabled.")
 addToggle("Interaction", "InstantPrompt", "Instant Prompt", "Only affects prompts in this authorized experience.")
 originalPromptHoldDurations = setmetatable({}, {__mode = "k"})
@@ -3675,38 +3582,6 @@ end)
 applyLightingSettings()
 
 -- Floating status button is created after the main panel is available below.
-
--- Voice changer support check. It deliberately does not alter audio wires or call internal Roblox remotes.
-addSection("Interaction", "Voice Changer", "Checks the existing VoiceFx modules and local mic route without changing audio connections.")
-voiceFxStatusLabel = Instance.new("TextLabel")
-voiceFxStatusLabel.Size = UDim2.new(1, -4, 0, 42)
-voiceFxStatusLabel.BackgroundTransparency = 1
-voiceFxStatusLabel.TextColor3 = SPX_MUTED
-voiceFxStatusLabel.Font = Enum.Font.Gotham
-voiceFxStatusLabel.TextSize = 10
-voiceFxStatusLabel.TextWrapped = true
-voiceFxStatusLabel.Text = "Voice FX: support not checked"
-voiceFxStatusLabel.Parent = pages.Interaction
-addActionButton("Interaction", "Check Voice Changer Support", function()
-    local rs = game:GetService("ReplicatedStorage")
-    local okConfig = pcall(function() return require(rs:WaitForChild("VoiceFxConfig", 2)) end)
-    local okModule, module = pcall(function() return require(rs:WaitForChild("VoiceFx", 2)) end)
-    local mic, emitter
-    local character = LocalPlayer.Character
-    if character then
-        for _, item in ipairs(character:GetDescendants()) do
-            if item:IsA("AudioDeviceInput") then mic = item end
-            if item:IsA("AudioEmitter") then emitter = item end
-        end
-    end
-    if okConfig and okModule and type(module) == "table" and type(module.insert) == "function" and mic and emitter then
-        voiceFxStatusLabel.Text = "Voice FX: modules and audio objects found; game's outgoing-mic activation path remains unconfirmed. No change made."
-    elseif not okConfig or not okModule then
-        voiceFxStatusLabel.Text = "Voice FX: experience modules unavailable."
-    else
-        voiceFxStatusLabel.Text = "Voice FX: no supported local mic-to-emitter route found. No audio connections changed."
-    end
-end)
 
 --==================================================
 -- LOCAL SKIN CHANGER (CATALOG-COMPLETE VIEWMODEL SELECTION)
@@ -3933,6 +3808,7 @@ end
 function selectGunSkin(skinId)
     if not GUN_SKIN_TESTS[skinId] then return end
     selectedGunSkin = skinId
+    settingStore.GunSkin = skinId
     refreshLocalSkinTools()
     saveSettings()
     updateSkinStatus()
@@ -3941,6 +3817,7 @@ end
 
 function resetGunSkin()
     selectedGunSkin = "Reset"
+    settingStore.GunSkin = "Reset"
     refreshLocalSkinTools()
     saveSettings()
     updateSkinStatus()
@@ -4079,7 +3956,9 @@ do
     end
 
     local currentFistsSkin = LocalPlayer:GetAttribute("FistsSkin")
-    if type(settingStore.FistsSkin) == "string" and FISTS_SKIN_BY_ID[settingStore.FistsSkin] then
+    if settingStore.FistsSkin == "Reset" then
+        selectedFistsSkin = "Reset"
+    elseif type(settingStore.FistsSkin) == "string" and FISTS_SKIN_BY_ID[settingStore.FistsSkin] then
         selectedFistsSkin = settingStore.FistsSkin
     elseif type(currentFistsSkin) == "string" and FISTS_SKIN_BY_ID[currentFistsSkin] then
         selectedFistsSkin = currentFistsSkin
@@ -4118,6 +3997,7 @@ do
             return
         end
         selectedFistsSkin = skinId
+        settingStore.FistsSkin = skinId
         saveSettings()
         updateFistsSkinStatus()
         updateFistsSkinButtonStates()
@@ -4132,6 +4012,7 @@ do
             return
         end
         selectedFistsSkin = "Reset"
+        settingStore.FistsSkin = "Reset"
         saveSettings()
         updateFistsSkinStatus()
         updateFistsSkinButtonStates()
@@ -4388,7 +4269,6 @@ addActionButton("Settings", "Reset settings", function()
     if setGlare then setGlare(currentGlare) end
     if setOffset then setOffset(currentOffset) end
     for key, paint in pairs(toggleControls) do paint() end
-    if updateAimAssistButtonVisibility then updateAimAssistButtonVisibility() end
     refreshPlayerBoardNames()
     for key in pairs(highlights) do
         if highlights[key] then highlights[key]:Destroy() end
@@ -4399,8 +4279,6 @@ end)
 addActionButton("Settings", "Unload Syncware V2", function()
     disconnectPlayerBoardConnections()
     restoreOriginalLighting()
-    enabled.AimAssist = false
-    if aimAssistFloatingButton then aimAssistFloatingButton:Destroy(); aimAssistFloatingButton = nil end
     if promptAddedConnection then promptAddedConnection:Disconnect(); promptAddedConnection = nil end
     for prompt, originalDuration in pairs(originalPromptHoldDurations or {}) do
         if prompt and prompt.Parent then pcall(function() prompt.HoldDuration = originalDuration end) end
@@ -4918,75 +4796,3 @@ else
     end
 end
 saveSettings()
-
--- Aimbot
-
--- Services
-local Players = game:GetService("Players")
-local RunService = game:GetService("RunService")
-local UserInputService = game:GetService("UserInputService")
-
--- Variables
-local LocalPlayer = Players.LocalPlayer
-local Camera = workspace.CurrentCamera
-
--- Configuration
-local Settings = {
-    LockEnabled = false,
-    ToggleKey = Enum.KeyCode.C,
-    Smoothness = 0.2,            -- 0.1 to 0.5 (PS5 feel)
-    TargetPart = "HumanoidRootPart",
-    TeamCheck = false            -- Set to true to ignore teammates
-}
-
--- Function to find the NEAREST player by distance (3D Distance)
-local function GetNearestPlayer()
-    local target = nil
-    local shortestDistance = math.huge -- Start with infinity
-
-    for _, player in pairs(Players:GetPlayers()) do
-        if player ~= LocalPlayer and player.Character then
-            local root = player.Character:FindFirstChild(Settings.TargetPart)
-            local hum = player.Character:FindFirstChild("Humanoid")
-            local myRoot = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
-
-            if root and hum and hum.Health > 0 and myRoot then
-                if Settings.TeamCheck and player.Team == LocalPlayer.Team then
-                    continue
-                end
-
-                -- Calculate 3D distance between you and the enemy
-                local distance = (myRoot.Position - root.Position).Magnitude
-                
-                -- Check if player is on screen (to avoid snapping to people behind walls)
-                local _, isVisible = Camera:WorldToViewportPoint(root.Position)
-
-                if isVisible and distance < shortestDistance then
-                    target = root
-                    shortestDistance = distance
-                end
-            end
-        end
-    end
-    return target
-end
-
--- Toggle Input
-UserInputService.InputBegan:Connect(function(input, processed)
-    if not processed and input.KeyCode == Settings.ToggleKey then
-        Settings.LockEnabled = not Settings.LockEnabled
-    end
-end)
-
--- Main Loop
-RunService:BindToRenderStep("ProximityLock", 201, function()
-    if Settings.LockEnabled then
-        local target = GetNearestPlayer()
-        
-        if target then
-            -- Smooth PS5-style transition to the nearest body
-            local targetCFrame = CFrame.lookAt(Camera.CFrame.Position, target.Position)
-            Camera.CFrame = Camera.CFrame:Lerp(targetCFrame, Settings.Smoothness)
-        end
-    end
-end)
