@@ -3513,21 +3513,18 @@ function addActionButton(pageName, label, callback, danger)
     return b
 end
 
--- Aim Assist uses local camera movement only; no remote calls or hit-result edits.
+-- Automatic target selection only; it does not move the camera or modify weapon hit results.
 aimAssistRange = type(settingStore.AimAssistRange) == "number" and math.clamp(settingStore.AimAssistRange, 20, 500) or 180
 aimAssistFov = type(settingStore.AimAssistFov) == "number" and math.clamp(settingStore.AimAssistFov, 20, 300) or 110
 aimAssistSmooth = type(settingStore.AimAssistSmooth) == "number" and math.clamp(settingStore.AimAssistSmooth, 1, 20) or 8
 includeDownedTargets = settingStore.AimAssistIncludeDowned == true
-addSection("Aim Assist", "Camera Assistance", "Hold right mouse to gently center the camera on a valid target.")
-addToggle("Aim Assist", "AimAssist", "Enable Aim Assist", "Only active while right mouse is held.")
+addSection("Aim Assist", "Automatic Target Selection", "Continuously selects the eligible player closest to the center of your crosshair. No mouse button required.")
+addToggle("Aim Assist", "AimAssist", "Enable Target Selection", "Always active while enabled on PC and mobile; does not move your crosshair.")
 setAimAssistRange = addValueSlider("Aim Assist", "Maximum Range", 20, 500, 5, aimAssistRange, function(v)
     aimAssistRange = v; settingStore.AimAssistRange = v; saveSettings()
 end)
 setAimAssistFov = addValueSlider("Aim Assist", "Screen FOV", 20, 300, 5, aimAssistFov, function(v)
     aimAssistFov = v; settingStore.AimAssistFov = v; saveSettings()
-end)
-setAimAssistSmooth = addValueSlider("Aim Assist", "Smoothing", 1, 20, 1, aimAssistSmooth, function(v)
-    aimAssistSmooth = v; settingStore.AimAssistSmooth = v; saveSettings()
 end)
 addToggle("Aim Assist", "AimAssistIncludeDowned", "Include Downed Targets", "Off by default; uses Downed / IsDowned character attributes.")
 
@@ -3549,7 +3546,7 @@ end)
 -- Client-local lighting controls. Settings are re-applied after game phase changes.
 applyLightingSettings()
 
--- Local camera assist: target selection uses range, screen FOV, line of sight and downed eligibility.
+-- Automatic target selector: chooses the eligible player nearest to the crosshair center using range, screen FOV, line of sight and downed eligibility. It does not steer the camera or redirect shots.
 aimAssistRunService = game:GetService("RunService")
 function getAimAssistTarget(camera)
     local center = camera.ViewportSize / 2
@@ -3582,22 +3579,20 @@ function getAimAssistTarget(camera)
 end
 aimAssistTarget = nil
 nextAimAssistScan = 0
-aimAssistRenderConnection = aimAssistRunService.RenderStepped:Connect(function(dt)
-    if not enabled.AimAssist or not UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton2) then
+aimAssistRenderConnection = aimAssistRunService.RenderStepped:Connect(function()
+    if not enabled.AimAssist then
         aimAssistTarget = nil
         return
     end
     local camera = Workspace.CurrentCamera
-    if not camera then return end
+    if not camera then
+        aimAssistTarget = nil
+        return
+    end
     local now = os.clock()
     if now >= nextAimAssistScan then
         aimAssistTarget = getAimAssistTarget(camera)
         nextAimAssistScan = now + 0.10
-    end
-    local root = aimAssistTarget and aimAssistTarget.Character and aimAssistTarget.Character:FindFirstChild("HumanoidRootPart")
-    if root then
-        local goal = CFrame.lookAt(camera.CFrame.Position, root.Position)
-        camera.CFrame = camera.CFrame:Lerp(goal, math.clamp((dt * 60) / aimAssistSmooth, 0, 1))
     end
 end)
 
