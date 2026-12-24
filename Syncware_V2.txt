@@ -682,10 +682,13 @@ function refreshMapBounds()
         if map then
             currentMaps[map] = true
 
-            if mapBounds[map] == nil then
-                -- false is a cached "no geometry yet" result, avoiding a
-                -- costly repeated scan if a map is still loading.
-                mapBounds[map] = getMapBounds(map) or false
+            -- Retry maps that were present before their geometry finished loading.
+            -- A temporary empty map must never become a permanent cached failure.
+            if mapBounds[map] == nil or mapBounds[map] == false then
+                local bounds = getMapBounds(map)
+                if bounds then
+                    mapBounds[map] = bounds
+                end
             end
         end
     end
@@ -1430,31 +1433,45 @@ end
 -- BLOOD BAG TRACKING
 --==================================================
 
+pendingBloodBagRetries = setmetatable({}, {__mode = "k"})
+
 function trackBloodBag(object)
+    if not object or not object:IsA("Model") or object.Name ~= "blood_bag_together" then return end
+    if trackedBags[object] or not object:IsDescendantOf(Workspace) then return end
 
-    if not object:IsA("Model") then return end
-    if object.Name ~= "blood_bag_together" then return end
-    if trackedBags[object] then return end
-    if not object:IsDescendantOf(Workspace) then return end
+    local function tryTrack()
+        if trackedBags[object] or not object:IsDescendantOf(Workspace) then
+            pendingBloodBagRetries[object] = nil
+            return true
+        end
 
-    local position = getObjectPosition(object)
-
-    -- blood_bag_together is a direct child of blood_bag_stand.
-    -- Highlight the whole stand, but keep tracking the bag model so
-    -- its removal can also remove the stand highlight.
-    local stand = object.Parent
-    if not stand or not stand:IsA("Model") or stand.Name ~= "blood_bag_stand" then
-        warn("[Item ESP] Could not find blood_bag_stand for:", object:GetFullName())
-        return
+        local stand = object.Parent
+        if stand and stand:IsA("Model") and stand.Name == "blood_bag_stand" then
+            local position = getObjectPosition(object)
+            if position then
+                trackedBags[object] = {position = position, stand = stand}
+                pendingBloodBagRetries[object] = nil
+                print("[Item ESP] Tracking blood bag stand:", stand:GetFullName())
+                if enabled.BloodBags then addHighlight(stand, "BloodBags") end
+                return true
+            end
+        end
+        return false
     end
 
-    if position then
-        trackedBags[object] = {
-            position = position,
-            stand = stand
-        }
-        print("[Item ESP] Tracking blood bag stand:", stand:GetFullName())
-    end
+    if tryTrack() then return end
+    if pendingBloodBagRetries[object] then return end
+
+    -- The bag and stand can be parented in separate replication steps.
+    -- Retry briefly; the normal periodic scan remains a second fallback.
+    pendingBloodBagRetries[object] = true
+    task.spawn(function()
+        for _ = 1, 12 do
+            task.wait(0.2)
+            if tryTrack() then return end
+        end
+        pendingBloodBagRetries[object] = nil
+    end)
 end
 
 for _, object in ipairs(Workspace:GetDescendants()) do
@@ -1740,20 +1757,42 @@ end
 --==================================================
 
 function scanMedkits(map)
-
     if not enabled.Medkits or not map then return end
 
     local pickups = map:FindFirstChild("Pickups")
     if not pickups then return end
 
-    local medkitFolder = pickups:FindFirstChild("Medkits")
-    if not medkitFolder then return end
+    -- The Medkits folder and its contents can arrive in nested/staged form.
+    -- Find every Medkits folder under Pickups, then highlight its outermost
+    -- Model children rather than relying on one exact folder depth.
+    local folders = {}
+    for _, descendant in ipairs(pickups:GetDescendants()) do
+        if descendant.Name == "Medkits" then
+            table.insert(folders, descendant)
+        end
+    end
+    local directFolder = pickups:FindFirstChild("Medkits")
+    if directFolder then table.insert(folders, directFolder) end
 
-    -- Medkit models are direct children of this folder.
-    for _, medkit in ipairs(medkitFolder:GetChildren()) do
-
-        if medkit:IsA("Model") then
-            addHighlight(medkit, "Medkits")
+    for _, folder in ipairs(folders) do
+        if folder.Parent then
+            for _, candidate in ipairs(folder:GetDescendants()) do
+                if candidate:IsA("Model") then
+                    local ancestor = candidate.Parent
+                    local nestedInModel = false
+                    while ancestor and ancestor ~= folder do
+                        if ancestor:IsA("Model") then
+                            nestedInModel = true
+                            break
+                        end
+                        ancestor = ancestor.Parent
+                    end
+                    if not nestedInModel then addHighlight(candidate, "Medkits") end
+                end
+            end
+            for _, candidate in ipairs(folder:GetChildren()) do
+                if candidate:IsA("Model") then addHighlight(candidate, "Medkits") end
+            end
         end
     end
 end
@@ -2241,13 +2280,17 @@ Workspace.DescendantAdded:Connect(function(object)
         end)
     end
 
-    -- Detect newly added Medkit models.
-    if object:IsA("Model")
-        and object.Parent
-        and object.Parent.Name == "Medkits"
-        and enabled.Medkits then
-
-        addHighlight(object, "Medkits")
+    -- Detect medkits even when the folder is nested or the model is added
+    -- below an intermediate folder. Periodic scans catch late re-parenting.
+    if object:IsA("Model") and enabled.Medkits then
+        local ancestor = object.Parent
+        while ancestor and ancestor ~= Workspace do
+            if ancestor.Name == "Medkits" then
+                addHighlight(object, "Medkits")
+                break
+            end
+            ancestor = ancestor.Parent
+        end
     end
 end)
 
@@ -2258,7 +2301,7 @@ lastFolderCheck = 0
 
 task.spawn(function()
 
-    while gui.Parent do
+    while highlightFolder and highlightFolder.Parent do
 
         local now = os.clock()
 
@@ -2294,14 +2337,16 @@ task.spawn(function()
 
             -- Blood-bag notifications and suspect tracking are event-driven;
             -- they do not require repeatedly walking every map descendant.
-            if activeMap and (enabled.BloodBags or enabled.Ammo or enabled.Breakers) then
-                scanMap(activeMap)
+            -- Do not gate item discovery on active-map bounds: map geometry can
+            -- still be streaming while pickup folders and items already exist.
+            if enabled.BloodBags or enabled.Ammo or enabled.Breakers then
+                for _, mapName in ipairs(MAP_NAMES) do
+                    local map = Workspace:FindFirstChild(mapName)
+                    if map then scanMap(map) end
+                end
             end
 
-            -- This function exits immediately unless Medkit ESP is enabled.
-            if enabled.Medkits then
-                scanAllMedkits()
-            end
+            if enabled.Medkits then scanAllMedkits() end
         end
 
         task.wait(0.5)
@@ -3037,10 +3082,8 @@ function addToggle(pageName, key, label, description, previewColor)
             for prompt in pairs(originalPromptHoldDurations or {}) do
                 if prompt and prompt.Parent then applyInstantPrompt(prompt) end
             end
-        elseif key == "AimAssistIncludeDowned" then
-            includeDownedTargets = enabled.AimAssistIncludeDowned == true
-            settingStore.AimAssistIncludeDowned = includeDownedTargets
-            saveSettings()
+        elseif key == "AimAssist" then
+            if updateAimAssistButtonVisibility then updateAimAssistButtonVisibility() end
         elseif key == "BloodBags" or key == "Ammo" or key == "Breakers" then
             if enabled[key] then
                 for _, mapName in ipairs(MAP_NAMES) do
@@ -3513,20 +3556,52 @@ function addActionButton(pageName, label, callback, danger)
     return b
 end
 
--- Automatic target selection only; it does not move the camera or modify weapon hit results.
-aimAssistRange = type(settingStore.AimAssistRange) == "number" and math.clamp(settingStore.AimAssistRange, 20, 500) or 180
-aimAssistFov = type(settingStore.AimAssistFov) == "number" and math.clamp(settingStore.AimAssistFov, 20, 300) or 110
-aimAssistSmooth = type(settingStore.AimAssistSmooth) == "number" and math.clamp(settingStore.AimAssistSmooth, 1, 20) or 8
-includeDownedTargets = settingStore.AimAssistIncludeDowned == true
-addSection("Aim Assist", "Automatic Target Selection", "Continuously selects the eligible player closest to the center of your crosshair. No mouse button required.")
-addToggle("Aim Assist", "AimAssist", "Enable Target Selection", "Always active while enabled on PC and mobile; does not move your crosshair.")
-setAimAssistRange = addValueSlider("Aim Assist", "Maximum Range", 20, 500, 5, aimAssistRange, function(v)
-    aimAssistRange = v; settingStore.AimAssistRange = v; saveSettings()
+-- This control only shows/hides a draggable on-screen UI indicator.
+-- It does not select players, steer the camera, or change weapon behavior.
+addSection("Aim Assist", "Floating UI Toggle", "Shows a draggable visual status button. No player targeting or camera control.")
+addToggle("Aim Assist", "AimAssist", "Show Floating Button", "Displays a draggable on-screen status button; visual only.")
+
+-- A separate draggable status button. Tapping it changes only its visual status;
+-- the main-panel toggle controls whether this button is shown at all.
+aimAssistVisualActive = true
+aimAssistFloatingButton = Instance.new("TextButton")
+aimAssistFloatingButton.Name = "SyncwareAimAssistFloatingToggle"
+aimAssistFloatingButton.Size = UDim2.fromOffset(116, 42)
+aimAssistFloatingButton.Position = UDim2.new(1, -140, 0.68, 0)
+aimAssistFloatingButton.BackgroundColor3 = SPX_CARD
+aimAssistFloatingButton.BackgroundTransparency = glassTransparency
+aimAssistFloatingButton.BorderSizePixel = 0
+aimAssistFloatingButton.Text = "AIM UI  •  ON"
+aimAssistFloatingButton.TextColor3 = SPX_TEXT
+aimAssistFloatingButton.Font = Enum.Font.GothamBold
+aimAssistFloatingButton.TextSize = 11
+aimAssistFloatingButton.Visible = enabled.AimAssist == true
+aimAssistFloatingButton.Active = true
+aimAssistFloatingButton.Parent = spxGui
+Instance.new("UICorner", aimAssistFloatingButton).CornerRadius = UDim.new(0, 11)
+aimAssistFloatingStroke = Instance.new("UIStroke")
+aimAssistFloatingStroke.Color = SPX_ACCENT
+aimAssistFloatingStroke.Transparency = 0.25
+aimAssistFloatingStroke.Thickness = 1.2
+aimAssistFloatingStroke.Parent = aimAssistFloatingButton
+
+function updateAimAssistButtonVisibility()
+    if not aimAssistFloatingButton then return end
+    aimAssistFloatingButton.Visible = enabled.AimAssist == true
+    if not enabled.AimAssist then
+        aimAssistVisualActive = true
+        aimAssistFloatingButton.Text = "AIM UI  •  ON"
+    end
+end
+
+aimAssistFloatingButton.MouseButton1Click:Connect(function()
+    aimAssistVisualActive = not aimAssistVisualActive
+    aimAssistFloatingButton.Text = aimAssistVisualActive and "AIM UI  •  ON" or "AIM UI  •  OFF"
+    aimAssistFloatingButton.BackgroundColor3 = aimAssistVisualActive and SPX_CARD or Color3.fromRGB(62, 56, 70)
 end)
-setAimAssistFov = addValueSlider("Aim Assist", "Screen FOV", 20, 300, 5, aimAssistFov, function(v)
-    aimAssistFov = v; settingStore.AimAssistFov = v; saveSettings()
-end)
-addToggle("Aim Assist", "AimAssistIncludeDowned", "Include Downed Targets", "Off by default; uses Downed / IsDowned character attributes.")
+
+makeDraggable(aimAssistFloatingButton, aimAssistFloatingButton)
+updateAimAssistButtonVisibility()
 
 addSection("Interaction", "Instant Prompt", "Sets ProximityPrompt hold time to zero and restores original values when disabled.")
 addToggle("Interaction", "InstantPrompt", "Instant Prompt", "Only affects prompts in this authorized experience.")
@@ -3546,55 +3621,7 @@ end)
 -- Client-local lighting controls. Settings are re-applied after game phase changes.
 applyLightingSettings()
 
--- Automatic target selector: chooses the eligible player nearest to the crosshair center using range, screen FOV, line of sight and downed eligibility. It does not steer the camera or redirect shots.
-aimAssistRunService = game:GetService("RunService")
-function getAimAssistTarget(camera)
-    local center = camera.ViewportSize / 2
-    local bestPlayer, bestDistance
-    for _, player in ipairs(Players:GetPlayers()) do
-        if player ~= LocalPlayer and not (LocalPlayer.Team and player.Team == LocalPlayer.Team) then
-            local character = player.Character
-            local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-            local root = character and character:FindFirstChild("HumanoidRootPart")
-            local downed = character and (character:GetAttribute("Downed") == true or character:GetAttribute("IsDowned") == true)
-            if humanoid and root and humanoid.Health > 0 and (includeDownedTargets or not downed) then
-                local worldDistance = (root.Position - camera.CFrame.Position).Magnitude
-                local point, visible = camera:WorldToViewportPoint(root.Position)
-                if visible and point.Z > 0 and worldDistance <= aimAssistRange then
-                    local screenDistance = (Vector2.new(point.X, point.Y) - center).Magnitude
-                    if screenDistance <= aimAssistFov and (not bestDistance or screenDistance < bestDistance) then
-                        local params = RaycastParams.new()
-                        params.FilterType = Enum.RaycastFilterType.Exclude
-                        params.FilterDescendantsInstances = {LocalPlayer.Character, camera}
-                        local hit = Workspace:Raycast(camera.CFrame.Position, root.Position - camera.CFrame.Position, params)
-                        if not hit or hit.Instance:IsDescendantOf(character) then
-                            bestPlayer, bestDistance = player, screenDistance
-                        end
-                    end
-                end
-            end
-        end
-    end
-    return bestPlayer
-end
-aimAssistTarget = nil
-nextAimAssistScan = 0
-aimAssistRenderConnection = aimAssistRunService.RenderStepped:Connect(function()
-    if not enabled.AimAssist then
-        aimAssistTarget = nil
-        return
-    end
-    local camera = Workspace.CurrentCamera
-    if not camera then
-        aimAssistTarget = nil
-        return
-    end
-    local now = os.clock()
-    if now >= nextAimAssistScan then
-        aimAssistTarget = getAimAssistTarget(camera)
-        nextAimAssistScan = now + 0.10
-    end
-end)
+-- Floating status button is created after the main panel is available below.
 
 -- Voice changer support check. It deliberately does not alter audio wires or call internal Roblox remotes.
 addSection("Interaction", "Voice Changer", "Checks the existing VoiceFx modules and local mic route without changing audio connections.")
@@ -4308,6 +4335,7 @@ addActionButton("Settings", "Reset settings", function()
     if setGlare then setGlare(currentGlare) end
     if setOffset then setOffset(currentOffset) end
     for key, paint in pairs(toggleControls) do paint() end
+    if updateAimAssistButtonVisibility then updateAimAssistButtonVisibility() end
     refreshPlayerBoardNames()
     for key in pairs(highlights) do
         if highlights[key] then highlights[key]:Destroy() end
@@ -4319,7 +4347,7 @@ addActionButton("Settings", "Unload Syncware V2", function()
     disconnectPlayerBoardConnections()
     restoreOriginalLighting()
     enabled.AimAssist = false
-    if aimAssistRenderConnection then aimAssistRenderConnection:Disconnect(); aimAssistRenderConnection = nil end
+    if aimAssistFloatingButton then aimAssistFloatingButton:Destroy(); aimAssistFloatingButton = nil end
     if promptAddedConnection then promptAddedConnection:Disconnect(); promptAddedConnection = nil end
     for prompt, originalDuration in pairs(originalPromptHoldDurations or {}) do
         if prompt and prompt.Parent then pcall(function() prompt.HoldDuration = originalDuration end) end
@@ -4346,6 +4374,7 @@ addActionButton("Settings", "Unload Syncware V2", function()
         if billboard then billboard:Destroy() end
     end
     if notificationGui and notificationGui.Parent then notificationGui:Destroy() end
+    if highlightFolder and highlightFolder.Parent then highlightFolder:Destroy() end
     spxGui:Destroy()
 end, true)
 
@@ -4811,6 +4840,77 @@ task.spawn(function()
         local seconds = elapsed % 60
         pageSubtitle.Text = string.format("Session %02d:%02d:%02d", hours, minutes, seconds)
         task.wait(1)
+    end
+end)
+
+
+-- Services
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+
+-- Variables
+local LocalPlayer = Players.LocalPlayer
+local Camera = workspace.CurrentCamera
+
+-- Configuration
+local Settings = {
+    LockEnabled = false,
+    ToggleKey = Enum.KeyCode.C,
+    Smoothness = 0.2,            -- 0.1 to 0.5 (PS5 feel)
+    TargetPart = "HumanoidRootPart",
+    TeamCheck = false            -- Set to true to ignore teammates
+}
+
+-- Function to find the NEAREST player by distance (3D Distance)
+local function GetNearestPlayer()
+    local target = nil
+    local shortestDistance = math.huge -- Start with infinity
+
+    for _, player in pairs(Players:GetPlayers()) do
+        if player ~= LocalPlayer and player.Character then
+            local root = player.Character:FindFirstChild(Settings.TargetPart)
+            local hum = player.Character:FindFirstChild("Humanoid")
+            local myRoot = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
+
+            if root and hum and hum.Health > 0 and myRoot then
+                if Settings.TeamCheck and player.Team == LocalPlayer.Team then
+                    continue
+                end
+
+                -- Calculate 3D distance between you and the enemy
+                local distance = (myRoot.Position - root.Position).Magnitude
+                
+                -- Check if player is on screen (to avoid snapping to people behind walls)
+                local _, isVisible = Camera:WorldToViewportPoint(root.Position)
+
+                if isVisible and distance < shortestDistance then
+                    target = root
+                    shortestDistance = distance
+                end
+            end
+        end
+    end
+    return target
+end
+
+-- Toggle Input
+UserInputService.InputBegan:Connect(function(input, processed)
+    if not processed and input.KeyCode == Settings.ToggleKey then
+        Settings.LockEnabled = not Settings.LockEnabled
+    end
+end)
+
+-- Main Loop
+RunService:BindToRenderStep("ProximityLock", 201, function()
+    if Settings.LockEnabled then
+        local target = GetNearestPlayer()
+        
+        if target then
+            -- Smooth PS5-style transition to the nearest body
+            local targetCFrame = CFrame.lookAt(Camera.CFrame.Position, target.Position)
+            Camera.CFrame = Camera.CFrame:Lerp(targetCFrame, Settings.Smoothness)
+        end
     end
 end)
 
