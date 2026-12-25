@@ -2801,6 +2801,46 @@ profileDisplayName.TextXAlignment = Enum.TextXAlignment.Left
 profileDisplayName.TextTruncate = Enum.TextTruncate.AtEnd
 profileDisplayName.Parent = profileCard
 
+-- Compact role badge beside the display name.
+profileRoleBadge = Instance.new("Frame")
+profileRoleBadge.Name = "RoleBadge"
+profileRoleBadge.AnchorPoint = Vector2.new(0, 0.5)
+profileRoleBadge.Position = UDim2.fromOffset(124, 26)
+profileRoleBadge.Size = UDim2.fromOffset(49, 17)
+profileRoleBadge.BackgroundColor3 = isOwner and Color3.fromRGB(103, 75, 158) or Color3.fromRGB(67, 72, 88)
+profileRoleBadge.BackgroundTransparency = 0.16
+profileRoleBadge.BorderSizePixel = 0
+profileRoleBadge.Parent = profileCard
+Instance.new("UICorner", profileRoleBadge).CornerRadius = UDim.new(1, 0)
+
+profileRoleStroke = Instance.new("UIStroke")
+profileRoleStroke.Color = isOwner and Color3.fromRGB(174, 145, 255) or Color3.fromRGB(145, 151, 169)
+profileRoleStroke.Transparency = 0.48
+profileRoleStroke.Thickness = 0.8
+profileRoleStroke.Parent = profileRoleBadge
+
+profileRoleText = Instance.new("TextLabel")
+profileRoleText.Name = "Role"
+profileRoleText.BackgroundTransparency = 1
+profileRoleText.Size = UDim2.fromScale(1, 1)
+profileRoleText.Font = Enum.Font.GothamBold
+profileRoleText.Text = isOwner and "✦ OWNER" or "USER"
+profileRoleText.TextColor3 = Color3.fromRGB(255, 255, 255)
+profileRoleText.TextSize = 8
+profileRoleText.TextXAlignment = Enum.TextXAlignment.Center
+profileRoleText.TextYAlignment = Enum.TextYAlignment.Center
+profileRoleText.Parent = profileRoleBadge
+
+task.defer(function()
+    if profileDisplayName.Parent and profileRoleBadge.Parent then
+        local nameWidth = profileDisplayName.TextBounds.X
+        profileRoleBadge.Position = UDim2.fromOffset(
+            math.clamp(70 + nameWidth + 7, 122, 160),
+            26
+        )
+    end
+end)
+
 profileUsername = Instance.new("TextLabel")
 profileUsername.BackgroundTransparency = 1
 profileUsername.Position = UDim2.fromOffset(70, 38)
@@ -3059,10 +3099,11 @@ local function drawTabIcon(parent, kind)
         iconBox(parent, 2, 3, 18, 17, 2); iconCircle(parent, 8, 8, 6, 6, 1.5)
         iconLine(parent, 11, 6, 2, 10, 0); iconLine(parent, 6, 11, 10, 2, 0)
     elseif kind == "notifications" then
-        iconLine(parent, 5, 15, 12, 2, 0); iconLine(parent, 6, 10, 2, 6, 0)
-        iconLine(parent, 16, 10, 2, 6, 0); iconLine(parent, 11, 4, 2, 2, 0)
-        iconLine(parent, 11, 18, 2, 2, 0); iconLine(parent, 6, 5, 2, 6, 35)
-        iconLine(parent, 16, 5, 2, 6, -35)
+        -- Bell silhouette with clapper and small top loop.
+        iconPath(parent, {{5, 15}, {6, 13}, {6, 9}, {8, 5}, {11, 3},
+            {14, 5}, {16, 9}, {16, 13}, {18, 15}, {5, 15}}, 1.7)
+        iconSegment(parent, 9, 18, 13, 18, 1.7)
+        iconCircle(parent, 10, 1, 3, 3, 1.2)
     elseif kind == "privacy" then
         iconBox(parent, 4, 9, 14, 10, 2); iconCircle(parent, 7, 2, 8, 10, 1.5)
         iconLine(parent, 11, 12, 2, 4, 0)
