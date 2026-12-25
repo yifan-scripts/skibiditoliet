@@ -3339,7 +3339,7 @@ function addSection(pageName, heading, description)
         d.Size = UDim2.new(1, -14, 0, 18)
         d.Font = Enum.Font.Gotham
         d.Text = description
-        d.TextColor3 = SPX_MUTED
+        d.TextColor3 = pageName == "Skin Changer" and Color3.fromRGB(238, 234, 246) or SPX_MUTED
         d.TextSize = 9
         d.TextXAlignment = Enum.TextXAlignment.Left
         d.Parent = wrap
@@ -3416,7 +3416,9 @@ function addToggle(pageName, key, label, description, previewColor)
     local function paint()
         local on = enabled[key] == true
         button.Text = on and "ON" or "OFF"
-        button.BackgroundColor3 = on and SPX_ACCENT or Color3.fromRGB(62, 56, 70)
+        button.BackgroundColor3 = on and SPX_ACCENT
+            or (pageName == "Settings" and Color3.fromRGB(91, 79, 108) or Color3.fromRGB(62, 56, 70))
+        button.TextColor3 = Color3.fromRGB(255, 255, 255)
     end
     paint()
     toggleControls[key] = paint
@@ -3497,9 +3499,9 @@ addToggle("Items", "Breakers", "Electrical Panels / Breakers")
 addToggle("Items", "Medkits", "Medkits")
 addToggle("Items", "Hatches", "Hatch ESP", "Labels spawned hatches and highlights them through walls.")
 addSection("Stands", "Stand ESP", "Each stand is highlighted only while its own StandItem exists.")
-addToggle("Stands", "StandCamera", "Camera Stand", "Color: #4D9BFF")
-addToggle("Stands", "StandDetector", "Scanner Detector Stand", "Color: #FFD34E")
-addToggle("Stands", "StandSyringe", "Syringe Stand", "Color: #B58CFF")
+addToggle("Stands", "StandCamera", "Camera Stand", "Highlight color", COLORS.StandCamera)
+addToggle("Stands", "StandDetector", "Scanner Detector Stand", "Highlight color", COLORS.StandDetector)
+addToggle("Stands", "StandSyringe", "Syringe Stand", "Highlight color", COLORS.StandSyringe)
 addSection("Vaults", "ItemVault + ClawVault ESP", "Shared category toggles cover both vault systems.")
 addToggle("Vaults", "VaultCameras", "Camera Vaults", "ItemVault and CameraClawVault models.", COLORS.VaultCameras)
 addToggle("Vaults", "VaultDefibrillators", "Defibrillator Vaults", "Highlights Defibrillator items.", COLORS.VaultDefibrillators)
@@ -4099,8 +4101,16 @@ function applyGlassSettings()
     styleGlassSurface(topBar, "GlassEdge", 0.10)
     for _, card in ipairs(glassCardFrames) do
         if card and card.Parent then
-            card.BackgroundColor3 = mixColor(SPX_CARD, primaryThemeColor or SPX_ACCENT, 0.10)
-            card.BackgroundTransparency = math.clamp(glassTransparency + 0.08, 0, 0.95)
+            if card:GetAttribute("SyncwareSettingsAction") then
+                card.BackgroundColor3 = mixColor(Color3.fromRGB(72, 59, 91), primaryThemeColor or SPX_ACCENT, 0.24)
+                card.BackgroundTransparency = math.clamp(glassTransparency - 0.12, 0.08, 0.28)
+            elseif card:GetAttribute("SyncwareSkinAction") then
+                card.BackgroundColor3 = mixColor(Color3.fromRGB(57, 48, 73), primaryThemeColor or SPX_ACCENT, 0.18)
+                card.BackgroundTransparency = math.clamp(glassTransparency - 0.06, 0.10, 0.32)
+            else
+                card.BackgroundColor3 = mixColor(SPX_CARD, primaryThemeColor or SPX_ACCENT, 0.10)
+                card.BackgroundTransparency = math.clamp(glassTransparency + 0.08, 0, 0.95)
+            end
             styleGlassSurface(card, "GlassEdge", 0.08)
         end
     end
@@ -4327,11 +4337,18 @@ applyThemeColors()
 function addActionButton(pageName, label, callback, danger)
     local b = Instance.new("TextButton")
     b.Size = UDim2.new(1, -4, 0, 39)
-    b.BackgroundColor3 = danger and Color3.fromRGB(79, 39, 51) or mixColor(SPX_CARD, SPX_ACCENT, 0.08)
-    b.BackgroundTransparency = glassTransparency
+    b.BackgroundColor3 = danger and Color3.fromRGB(105, 43, 60)
+        or (pageName == "Settings" and mixColor(Color3.fromRGB(72, 59, 91), SPX_ACCENT, 0.24)
+        or mixColor(SPX_CARD, SPX_ACCENT, 0.08))
+    b.BackgroundTransparency = pageName == "Settings" and 0.10 or glassTransparency
+    if pageName == "Settings" then
+        b:SetAttribute("SyncwareSettingsAction", true)
+    elseif pageName == "Skin Changer" then
+        b:SetAttribute("SyncwareSkinAction", true)
+    end
     table.insert(glassCardFrames, b)
     b.Text = label
-    b.TextColor3 = Color3.fromRGB(250, 248, 255)
+    b.TextColor3 = Color3.fromRGB(255, 255, 255)
     b.TextStrokeColor3 = Color3.fromRGB(20, 16, 29)
     b.TextStrokeTransparency = 0.72
     b.TextTransparency = 0
@@ -4339,6 +4356,13 @@ function addActionButton(pageName, label, callback, danger)
     b.TextSize = 12
     b.Parent = pages[pageName]
     Instance.new("UICorner", b).CornerRadius = UDim.new(0, 8)
+    if pageName == "Settings" then
+        local edge = Instance.new("UIStroke")
+        edge.Color = Color3.fromRGB(190, 165, 235)
+        edge.Transparency = 0.38
+        edge.Thickness = 0.9
+        edge.Parent = b
+    end
     b.MouseButton1Click:Connect(callback)
     return b
 end
@@ -5214,6 +5238,18 @@ do
     end
 end
 
+-- Skin Changer contrast pass: keep every catalog label, status and option clearly readable.
+for _, descendant in ipairs(pages["Skin Changer"]:GetDescendants()) do
+    if descendant:IsA("TextLabel") or descendant:IsA("TextButton") then
+        descendant.TextColor3 = Color3.fromRGB(255, 255, 255)
+        descendant.TextTransparency = 0
+        if descendant:IsA("TextButton") then
+            descendant.TextStrokeColor3 = Color3.fromRGB(16, 12, 24)
+            descendant.TextStrokeTransparency = 0.78
+        end
+    end
+end
+
 skinToolApplyConnections = setmetatable({}, {__mode = "k"})
 
 -- Game startup can rebuild tool attributes after the first client-side apply.
@@ -5297,9 +5333,6 @@ LocalPlayer.ChildAdded:Connect(function(child)
     if child:IsA("Backpack") then watchSkinToolContainer(child) end
 end)
 
-addActionButton("Settings", "Save current settings", function()
-    saveSettings()
-end)
 function setTeleportButton(button, text, color)
     if not button or not button.Parent then return end
     button.Text = text
