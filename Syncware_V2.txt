@@ -5068,7 +5068,19 @@ do
         local availableWidth = math.max(viewport.X - 24, 1)
         local availableHeight = math.max(viewport.Y - 24, 1)
         local fitScale = math.min(availableWidth / 860, availableHeight / 560, 1)
-        responsiveScale.Scale = math.clamp(fitScale, 0.30, 1)
+
+        -- A phone in landscape can report a large pixel viewport even though
+        -- its usable GUI area is physically narrow. Detect phone-like aspect
+        -- ratios on touch devices and cap the panel scale so it is visibly
+        -- more compact than the tablet layout.
+        local aspectRatio = viewport.X / viewport.Y
+        local shortestSide = math.min(viewport.X, viewport.Y)
+        local phoneLikeViewport = UserInputService.TouchEnabled
+            and shortestSide <= 1000
+            and (aspectRatio >= 1.75 or aspectRatio <= 0.62)
+
+        local deviceScaleCap = phoneLikeViewport and 0.72 or 1
+        responsiveScale.Scale = math.clamp(math.min(fitScale, deviceScaleCap), 0.30, 1)
 
         -- Keep the panel centered after orientation or viewport changes.
         -- With a centered AnchorPoint, the scaled panel remains centered at
