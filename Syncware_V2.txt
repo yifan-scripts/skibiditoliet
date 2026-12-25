@@ -3678,17 +3678,24 @@ function getAutoVaultToggleKey(prompt)
     end
     if not vaultItem then return nil end
 
+    -- Use the same item identifiers as the ESP vault scanner:
+    -- photo, Defibrillator, TrackerDisc, and Pod. Do not infer the
+    -- category from the outer ItemVault/ClawVault model name.
     local categoryByItemName = {
-        photo = "AutoVaultCamera",
-        Camera = "AutoVaultCamera",
-        Pod = "AutoVaultTrap",
-        Trap = "AutoVaultTrap",
-        TrackerDisc = "AutoVaultTracker",
-        Tracker = "AutoVaultTracker",
-        Defibrillator = "AutoVaultDefibrillator"
+        photo = "VaultCameras",
+        Defibrillator = "VaultDefibrillators",
+        TrackerDisc = "VaultTrackers",
+        Pod = "VaultTraps"
+    }
+    local autoVaultToggleByCategory = {
+        VaultCameras = "AutoVaultCamera",
+        VaultDefibrillators = "AutoVaultDefibrillator",
+        VaultTrackers = "AutoVaultTracker",
+        VaultTraps = "AutoVaultTrap"
     }
     for _, descendant in ipairs(vaultItem:GetDescendants()) do
-        local toggleKey = categoryByItemName[descendant.Name]
+        local category = categoryByItemName[descendant.Name]
+        local toggleKey = category and autoVaultToggleByCategory[category]
         if toggleKey then return toggleKey end
     end
     return nil
