@@ -226,7 +226,11 @@ enabled = {
     HideUsername = false,
     InstantPrompt = false,
     AutoPickup = false,
-    AutoPrompt = false
+    AutoPrompt = false,
+    AutoVaultCamera = false,
+    AutoVaultTrap = false,
+    AutoVaultTracker = false,
+    AutoVaultDefibrillator = false
 }
 
 --==================================================
@@ -3114,9 +3118,15 @@ function addToggle(pageName, key, label, description, previewColor)
             end
         elseif key == "AutoPrompt" and not enabled.AutoPrompt then
             for prompt in pairs(autoPickupActivePrompts or {}) do
-                local promptType = getAutoPickupPromptType(prompt)
-                if promptType ~= "Ammo" and promptType ~= "Medkit" then
+                if isStandItemPrompt(prompt) then
                     stopAutoPickupPrompt(prompt)
+                end
+            end
+        elseif string.sub(key, 1, 8) == "AutoVault" and not enabled[key] then
+            for prompt in pairs(autoVaultActivePrompts or {}) do
+                if getAutoVaultToggleKey(prompt) == key then
+                    stopAutoVaultPrompt(prompt)
+                    autoVaultAttemptedPrompts[prompt] = nil
                 end
             end
         elseif key == "BloodBags" or key == "Ammo" or key == "Breakers" then
@@ -3599,7 +3609,12 @@ setAutoPickupMedkitHealthThreshold = addValueSlider("Interaction", "Medkit Healt
 end)
 addSection("Interaction", "Proximity Settings", "Customize activation time for vault/stand items and activation distance for all prompts.")
 addToggle("Interaction", "InstantPrompt", "Custom Proximity Settings", "Sets activation time for vault/stand items and activation distance for all prompts.")
-addToggle("Interaction", "AutoPrompt", "Auto Prompt", "Automatically holds vault and stand item prompts until their hold duration completes.")
+addToggle("Interaction", "AutoPrompt", "Auto Prompt", "Automatically holds stand-item prompts until their hold duration completes.")
+addSection("Interaction", "Auto Vault", "Automatically activates selected vaults when their normal proximity prompt appears.")
+addToggle("Interaction", "AutoVaultCamera", "Camera Vault", "Automatically activates Camera vault prompts.")
+addToggle("Interaction", "AutoVaultTrap", "Trap Vault", "Automatically activates Trap vault prompts.")
+addToggle("Interaction", "AutoVaultTracker", "Tracker Vault", "Automatically activates Tracker vault prompts.")
+addToggle("Interaction", "AutoVaultDefibrillator", "Defibrillator Vault", "Automatically activates Defibrillator vault prompts.")
 originalPromptHoldDurations = setmetatable({}, {__mode = "k"})
 originalPromptMaxDistances = setmetatable({}, {__mode = "k"})
 
@@ -3633,6 +3648,50 @@ function isVaultOrStandItemPrompt(prompt)
         ancestor = ancestor.Parent
     end
     return false
+end
+
+function isStandItemPrompt(prompt)
+    if not prompt or not prompt:IsA("ProximityPrompt") then return false end
+    local ancestor = prompt.Parent
+    while ancestor and ancestor ~= Workspace do
+        if string.lower(ancestor.Name):gsub("[^%w]", "") == "standitem" then
+            return true
+        end
+        ancestor = ancestor.Parent
+    end
+    return false
+end
+
+-- Identify the selected vault category from the item stored inside VaultItem.
+-- This works for both ItemVault and ClawVault wrappers because it does not
+-- depend on the outer vault model's name.
+function getAutoVaultToggleKey(prompt)
+    if not prompt or not prompt:IsA("ProximityPrompt") then return nil end
+    local vaultItem = nil
+    local ancestor = prompt.Parent
+    while ancestor and ancestor ~= Workspace do
+        if ancestor.Name == "VaultItem" then
+            vaultItem = ancestor
+            break
+        end
+        ancestor = ancestor.Parent
+    end
+    if not vaultItem then return nil end
+
+    local categoryByItemName = {
+        photo = "AutoVaultCamera",
+        Camera = "AutoVaultCamera",
+        Pod = "AutoVaultTrap",
+        Trap = "AutoVaultTrap",
+        TrackerDisc = "AutoVaultTracker",
+        Tracker = "AutoVaultTracker",
+        Defibrillator = "AutoVaultDefibrillator"
+    }
+    for _, descendant in ipairs(vaultItem:GetDescendants()) do
+        local toggleKey = categoryByItemName[descendant.Name]
+        if toggleKey then return toggleKey end
+    end
+    return nil
 end
 
 function isActivationTimeExcluded(prompt)
@@ -3699,7 +3758,8 @@ end)
 
 -- Automatic holding uses only prompts Roblox has actually shown to the local player.
 -- Auto Pickup targets ammo/medkits wherever they appear. Auto Prompt separately
--- targets VaultItem/StandItem prompts only. PromptShown preserves normal visibility.
+-- targets ammo/medkits wherever they appear; Auto Prompt targets stand items;
+-- Auto Vault handles selected instant vault prompts. PromptShown preserves normal visibility.
 autoPickupActivePrompts = setmetatable({}, {__mode = "k"})
 
 function getAutoPickupPromptType(prompt)
@@ -3833,7 +3893,7 @@ function startAutoPickupPrompt(prompt)
 
     local promptType = getAutoPickupPromptType(prompt)
     local isPickupPrompt = promptType == "Ammo" or promptType == "Medkit"
-    local isAutoPromptTarget = isVaultOrStandItemPrompt(prompt)
+    local isAutoPromptTarget = isStandItemPrompt(prompt)
     local shouldAutoHold = false
 
     if isPickupPrompt and enabled.AutoPickup and canAutoPickupPrompt(prompt) then
@@ -3869,6 +3929,40 @@ function startAutoPickupPrompt(prompt)
     end)
 end
 
+autoVaultAttemptedPrompts = setmetatable({}, {__mode = "k"})
+autoVaultActivePrompts = setmetatable({}, {__mode = "k"})
+
+function stopAutoVaultPrompt(prompt)
+    if not prompt or not autoVaultActivePrompts[prompt] then return end
+    autoVaultActivePrompts[prompt] = nil
+    pcall(function() prompt:InputHoldEnd() end)
+end
+
+function startAutoVaultPrompt(prompt)
+    if not prompt or not prompt.Parent or not prompt:IsA("ProximityPrompt") then return end
+    if not prompt.Enabled or not prompt:IsDescendantOf(Workspace) or isBloodBagPrompt(prompt) then return end
+    local toggleKey = getAutoVaultToggleKey(prompt)
+    if not toggleKey or not enabled[toggleKey] then return end
+    if autoVaultAttemptedPrompts[prompt] then return end
+
+    -- Mark this prompt as attempted until it leaves the visible range. This
+    -- prevents repeated activation while Roblox keeps the prompt on-screen.
+    autoVaultAttemptedPrompts[prompt] = true
+    local attemptToken = {}
+    autoVaultActivePrompts[prompt] = attemptToken
+    local holdDuration = math.max(tonumber(prompt.HoldDuration) or 0, 0)
+    local ok = pcall(function() prompt:InputHoldBegin() end)
+    if not ok then
+        autoVaultActivePrompts[prompt] = nil
+        return
+    end
+    task.delay(math.max(holdDuration, 0.05) + 0.05, function()
+        if autoVaultActivePrompts[prompt] == attemptToken then
+            stopAutoVaultPrompt(prompt)
+        end
+    end)
+end
+
 autoPickupVisiblePrompts = setmetatable({}, {__mode = "k"})
 
 autoPickupPromptShownConnection = ProximityPromptService.PromptShown:Connect(function(prompt)
@@ -3876,15 +3970,19 @@ autoPickupPromptShownConnection = ProximityPromptService.PromptShown:Connect(fun
     if enabled.AutoPickup or enabled.AutoPrompt then
         startAutoPickupPrompt(prompt)
     end
+    startAutoVaultPrompt(prompt)
 end)
 
 autoPickupPromptHiddenConnection = ProximityPromptService.PromptHidden:Connect(function(prompt)
     autoPickupVisiblePrompts[prompt] = nil
     stopAutoPickupPrompt(prompt)
+    autoVaultAttemptedPrompts[prompt] = nil
+    stopAutoVaultPrompt(prompt)
 end)
 
 autoPickupPromptTriggeredConnection = ProximityPromptService.PromptTriggered:Connect(function(prompt)
     stopAutoPickupPrompt(prompt)
+    stopAutoVaultPrompt(prompt)
 end)
 
 -- Re-check prompts that remain visible. This lets Auto Pickup resume when
@@ -3896,11 +3994,14 @@ task.spawn(function()
             if not prompt or not prompt.Parent or not prompt:IsDescendantOf(Workspace) then
                 autoPickupVisiblePrompts[prompt] = nil
                 stopAutoPickupPrompt(prompt)
-            elseif (enabled.AutoPickup or enabled.AutoPrompt) and prompt.Enabled then
+                stopAutoVaultPrompt(prompt)
+                autoVaultAttemptedPrompts[prompt] = nil
+            elseif (enabled.AutoPickup or enabled.AutoPrompt or enabled.AutoVaultCamera or enabled.AutoVaultTrap or enabled.AutoVaultTracker or enabled.AutoVaultDefibrillator) and prompt.Enabled then
+                startAutoVaultPrompt(prompt)
                 local promptType = getAutoPickupPromptType(prompt)
                 local isPickupPrompt = promptType == "Ammo" or promptType == "Medkit"
                 local autoPickupAllowed = enabled.AutoPickup and isPickupPrompt and canAutoPickupPrompt(prompt)
-                local autoPromptAllowed = enabled.AutoPrompt and isVaultOrStandItemPrompt(prompt)
+                local autoPromptAllowed = enabled.AutoPrompt and isStandItemPrompt(prompt)
 
                 if isBloodBagPrompt(prompt) then
                     stopAutoPickupPrompt(prompt)
@@ -3913,6 +4014,8 @@ task.spawn(function()
                 end
             else
                 stopAutoPickupPrompt(prompt)
+                stopAutoVaultPrompt(prompt)
+                autoVaultAttemptedPrompts[prompt] = nil
             end
         end
     end
