@@ -3586,28 +3586,32 @@ setAutoPickupMedkitHealthThreshold = addValueSlider("Interaction", "Medkit Healt
     autoPickupMedkitHealthThreshold = math.clamp(math.floor(v + 0.5), 10, 90)
     saveSettings()
 end)
-addSection("Interaction", "Proximity Settings", "Customize prompt hold time and local activation distance. Changes apply while the toggle is ON.")
+addSection("Interaction", "Proximity Settings", "Customize prompt hold time and local activation distance. Hold time applies to all prompts except blood bags; distance applies to all prompts.")
 addToggle("Interaction", "InstantPrompt", "Custom Proximity Settings", "Applies your selected values to detected prompts.")
 originalPromptHoldDurations = setmetatable({}, {__mode = "k"})
 originalPromptMaxDistances = setmetatable({}, {__mode = "k"})
 
--- Activation Time excludes ammo boxes, medkits, and blood bags.
+-- Activation Time and automatic holding exclude blood bags only.
 -- Max Activation Distance intentionally applies to every ProximityPrompt.
-function isActivationTimeExcluded(prompt)
+function isBloodBagPrompt(prompt)
     if not prompt or not prompt:IsA("ProximityPrompt") then return false end
 
     local ancestor = prompt.Parent
     while ancestor and ancestor ~= Workspace do
         local normalizedName = string.lower(ancestor.Name):gsub("[^%w]", "")
-        if string.find(normalizedName, "ammo", 1, true)
-            or string.find(normalizedName, "medkit", 1, true)
-            or string.find(normalizedName, "medicalkit", 1, true)
-            or string.find(normalizedName, "bloodbag", 1, true) then
+        if string.find(normalizedName, "bloodbag", 1, true)
+            or string.find(normalizedName, "bloodbags", 1, true) then
             return true
         end
         ancestor = ancestor.Parent
     end
-    return false
+    local labels = string.lower(tostring(prompt.ActionText or "") .. " " .. tostring(prompt.ObjectText or ""))
+    local normalizedLabels = labels:gsub("[^%w]", "")
+    return string.find(normalizedLabels, "bloodbag", 1, true) ~= nil
+end
+
+function isActivationTimeExcluded(prompt)
+    return isBloodBagPrompt(prompt)
 end
 
 function applyInstantPrompt(prompt)
@@ -3668,9 +3672,10 @@ promptAddedConnection = Workspace.DescendantAdded:Connect(function(object)
     end
 end)
 
--- Auto Pickup uses only prompts Roblox has actually shown to the local player.
--- PromptShown is raised by the normal proximity system, so line-of-sight,
--- enabled state, and the game's configured activation distance remain in effect.
+-- Automatic holding uses only prompts Roblox has actually shown to the local player.
+-- It applies to all prompt types except blood bags. Auto Pickup's ammo/medkit
+-- health and reserve filters are layered on top when that toggle is enabled.
+-- PromptShown preserves Roblox's normal visibility and line-of-sight checks.
 autoPickupActivePrompts = setmetatable({}, {__mode = "k"})
 
 function getAutoPickupPromptType(prompt)
@@ -3785,12 +3790,12 @@ function canAutoPickupPrompt(prompt)
         -- If health cannot be read, fail closed rather than collecting blindly.
         return healthPercent ~= nil and healthPercent <= autoPickupMedkitHealthThreshold
     elseif promptType == "Ammo" then
-        -- If a supported firearm is equipped or carried, enforce its reserve cap.
-        -- If none is readable, don't block the normal pickup prompt just because
-        -- the player currently has no firearm equipped.
+        -- A supported firearm may be equipped or stored in Backpack. If its
+        -- reserve cannot be read, fail closed: otherwise a full reserve can
+        -- fall through the old permissive path and repeatedly attempt pickup.
         local currentReserve, maximum = getEquippedReserveAmmoState()
         if currentReserve == nil or maximum == nil then
-            return true
+            return false
         end
         return currentReserve < maximum
     end
@@ -3798,10 +3803,20 @@ function canAutoPickupPrompt(prompt)
 end
 
 function startAutoPickupPrompt(prompt)
-    if not enabled.AutoPickup or not prompt or not prompt.Parent then return end
+    if not prompt or not prompt.Parent then return end
     if not prompt:IsA("ProximityPrompt") or not prompt.Enabled then return end
-    if not prompt:IsDescendantOf(Workspace) or not getAutoPickupPromptType(prompt) then return end
-    if not canAutoPickupPrompt(prompt) then return end
+    if not prompt:IsDescendantOf(Workspace) or isBloodBagPrompt(prompt) then return end
+
+    local promptType = getAutoPickupPromptType(prompt)
+    if promptType == "Ammo" or promptType == "Medkit" then
+        -- Auto Pickup filters apply when its toggle is enabled. If it is off,
+        -- Custom Proximity Settings can still auto-hold these prompts like any
+        -- other non-bloodbag prompt.
+        if enabled.AutoPickup and not canAutoPickupPrompt(prompt) then return end
+        if not enabled.AutoPickup and not enabled.InstantPrompt then return end
+    elseif not enabled.InstantPrompt then
+        return
+    end
     if autoPickupActivePrompts[prompt] then return end
 
     local attemptToken = {}
@@ -3832,7 +3847,7 @@ autoPickupVisiblePrompts = setmetatable({}, {__mode = "k"})
 
 autoPickupPromptShownConnection = ProximityPromptService.PromptShown:Connect(function(prompt)
     autoPickupVisiblePrompts[prompt] = true
-    if enabled.AutoPickup then
+    if enabled.AutoPickup or enabled.InstantPrompt then
         startAutoPickupPrompt(prompt)
     end
 end)
@@ -3856,11 +3871,14 @@ task.spawn(function()
             if not prompt or not prompt.Parent or not prompt:IsDescendantOf(Workspace) then
                 autoPickupVisiblePrompts[prompt] = nil
                 stopAutoPickupPrompt(prompt)
-            elseif enabled.AutoPickup and prompt.Enabled then
-                if canAutoPickupPrompt(prompt) then
-                    startAutoPickupPrompt(prompt)
-                else
+            elseif (enabled.AutoPickup or enabled.InstantPrompt) and prompt.Enabled then
+                local promptType = getAutoPickupPromptType(prompt)
+                if isBloodBagPrompt(prompt) then
                     stopAutoPickupPrompt(prompt)
+                elseif (enabled.AutoPickup and (promptType == "Ammo" or promptType == "Medkit") and not canAutoPickupPrompt(prompt)) then
+                    stopAutoPickupPrompt(prompt)
+                elseif enabled.InstantPrompt or enabled.AutoPickup then
+                    startAutoPickupPrompt(prompt)
                 end
             else
                 stopAutoPickupPrompt(prompt)
