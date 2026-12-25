@@ -2375,6 +2375,9 @@ SETTINGS_FILE = "SyncwareV2_Settings.json"
 settingStore = {}
 settingsLoadedFromFile = false
 settingsPersistenceWarningShown = false
+skinStorageStatus = settingsLoadedFromFile and "Saved" or "Session only"
+gunSkinRestoreStatus = settingsLoadedFromFile and "Restoring..." or "No saved file found"
+fistsSkinRestoreStatus = settingsLoadedFromFile and "Restoring..." or "No saved file found"
 
 -- File storage is the only script-side option that survives a full rejoin.
 -- getgenv remains a session fallback, but is not treated as disk persistence.
@@ -2622,6 +2625,9 @@ function saveSettings()
                 and verification.FistsSkin == settingStore.FistsSkin
         end
     end)
+    skinStorageStatus = savedToFile and "Saved" or "Session only"
+    if type(updateSkinStatus) == "function" then pcall(updateSkinStatus) end
+    if type(updateFistsSkinStatus) == "function" then pcall(updateFistsSkinStatus) end
     if not savedToFile and not settingsPersistenceWarningShown then
         settingsPersistenceWarningShown = true
         warn("[Syncware V2] Settings are only saved for this executor session. Persistent skin restore requires working readfile/writefile support.")
@@ -4331,6 +4337,8 @@ function applySelectedSkinToTool(tool)
     if tool:GetAttribute("SkinOwner") ~= expectedOwner then
         tool:SetAttribute("SkinOwner", expectedOwner)
     end
+    gunSkinRestoreStatus = "Applied"
+    if type(updateSkinStatus) == "function" then updateSkinStatus() end
 end
 
 function refreshLocalSkinTools()
@@ -4351,11 +4359,11 @@ end
 function updateSkinStatus()
     if not skinStatusLabel or not skinStatusLabel.Parent then return end
     local skin = GUN_SKIN_TESTS[selectedGunSkin]
-    if skin then
-        skinStatusLabel.Text = "Selected: " .. skin.label .. " • " .. skin.rarity
-    else
-        skinStatusLabel.Text = "Selected: Reset • Original equipped skin restored"
-    end
+    local selectedText = skin and ("Selected: " .. skin.label .. " • " .. skin.rarity)
+        or "Selected: Reset • Original equipped skin restored"
+    skinStatusLabel.Text = selectedText .. "\nStorage: " .. tostring(skinStorageStatus)
+        .. "  |  " .. tostring(gunSkinRestoreStatus)
+    skinStatusLabel.TextColor3 = skinStorageStatus == "Saved" and SPX_TEXT or Color3.fromRGB(235, 190, 105)
 end
 
 function updateSkinButtonStates()
@@ -4392,7 +4400,7 @@ end
 addSection("Skin Changer", "Gun Skins", "Catalog pistol finishes, including Mythic skins. Changes are local to your client.")
 skinStatusLabel = Instance.new("TextLabel")
 skinStatusLabel.Name = "SkinChangerStatus"
-skinStatusLabel.Size = UDim2.new(1, -4, 0, 38)
+skinStatusLabel.Size = UDim2.new(1, -4, 0, 50)
 skinStatusLabel.BackgroundColor3 = SPX_CARD
 skinStatusLabel.BackgroundTransparency = glassTransparency
 skinStatusLabel.BorderSizePixel = 0
@@ -4532,11 +4540,11 @@ do
     function updateFistsSkinStatus()
         if not fistsSkinStatusLabel or not fistsSkinStatusLabel.Parent then return end
         local item = FISTS_SKIN_BY_ID[selectedFistsSkin]
-        if item then
-            fistsSkinStatusLabel.Text = "Selected: " .. item.label .. " • " .. item.rarity .. "  (Local Preview)"
-        else
-            fistsSkinStatusLabel.Text = "Selected: Reset • Original equipped fists skin restored"
-        end
+        local selectedText = item and ("Selected: " .. item.label .. " • " .. item.rarity .. "  (Local Preview)")
+            or "Selected: Reset • Original equipped fists skin restored"
+        fistsSkinStatusLabel.Text = selectedText .. "\nStorage: " .. tostring(skinStorageStatus)
+            .. "  |  " .. tostring(fistsSkinRestoreStatus)
+        fistsSkinStatusLabel.TextColor3 = skinStorageStatus == "Saved" and SPX_TEXT or Color3.fromRGB(235, 190, 105)
     end
 
     function updateFistsSkinButtonStates()
@@ -4586,7 +4594,7 @@ do
     addSection("Skin Changer", "Fists / Knife Skins", "Preview supported fists and knife viewmodels locally. This does not unlock or purchase skins.")
     fistsSkinStatusLabel = Instance.new("TextLabel")
     fistsSkinStatusLabel.Name = "FistsSkinChangerStatus"
-    fistsSkinStatusLabel.Size = UDim2.new(1, -4, 0, 38)
+    fistsSkinStatusLabel.Size = UDim2.new(1, -4, 0, 50)
     fistsSkinStatusLabel.BackgroundColor3 = SPX_CARD
     fistsSkinStatusLabel.BackgroundTransparency = glassTransparency
     fistsSkinStatusLabel.BorderSizePixel = 0
@@ -4629,6 +4637,8 @@ do
                 LocalPlayer:SetAttribute("FistsSkin", targetSkin)
             end)
         end
+        fistsSkinRestoreStatus = LocalPlayer:GetAttribute("FistsSkin") == targetSkin and "Applied" or "Restoring..."
+        updateFistsSkinStatus()
     end
 
     applySelectedFistsSkin()
