@@ -8,6 +8,7 @@
 local State = setmetatable({}, { __index = getfenv() })
 setfenv(1, State)
 
+print("[Syncware DEBUG] Diagnostic system is running.")
 
 Players = game:GetService("Players")
 Workspace = game:GetService("Workspace")
