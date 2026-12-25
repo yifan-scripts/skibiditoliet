@@ -5038,8 +5038,69 @@ end
 panelScale = Instance.new("UIScale")
 panelScale.Scale = 1
 panelScale.Parent = panel
+responsiveScale = Instance.new("UIScale")
+responsiveScale.Name = "ResponsiveScale"
+responsiveScale.Scale = 1
+responsiveScale.Parent = panel
 panelHomeSize = panel.Size
 panelHomePosition = panel.Position
+
+-- Responsive layout: preserve the desktop/tablet design at full size, then
+-- scale the complete panel down proportionally when the available viewport is
+-- smaller (especially on phones). Re-evaluate when the device rotates/resizes.
+do
+    local responsiveCamera = workspace.CurrentCamera
+    local viewportConnection
+    local cameraConnection
+
+    local function updateResponsiveScale()
+        local camera = workspace.CurrentCamera
+        if not camera then return end
+
+        local viewport = camera.ViewportSize
+        if viewport.X <= 0 or viewport.Y <= 0 then return end
+
+        -- Leave a small margin around the panel so its edges never sit flush
+        -- against the device screen. The original 860x560 layout is unchanged
+        -- whenever the viewport can comfortably contain it.
+        local availableWidth = math.max(viewport.X - 24, 1)
+        local availableHeight = math.max(viewport.Y - 24, 1)
+        local fitScale = math.min(availableWidth / 860, availableHeight / 560, 1)
+        responsiveScale.Scale = math.clamp(fitScale, 0.30, 1)
+
+        -- Keep the panel centered after orientation or viewport changes.
+        panelHomePosition = UDim2.new(0.5, -430, 0.5, -280)
+        if not panelAnimating then
+            panel.Position = panelHomePosition
+        end
+
+        -- Slightly reduce the reopen control on especially narrow displays.
+        if floatingReopen and floatingReopen.Parent then
+            local floatingScaleObject = floatingReopen:FindFirstChildOfClass("UIScale")
+            if not floatingScaleObject then
+                floatingScaleObject = Instance.new("UIScale")
+                floatingScaleObject.Parent = floatingReopen
+            end
+            floatingScaleObject.Scale = math.clamp(math.min(viewport.X / 520, viewport.Y / 420, 1), 0.72, 1)
+        end
+    end
+
+    local function bindResponsiveCamera(camera)
+        if viewportConnection then
+            viewportConnection:Disconnect()
+            viewportConnection = nil
+        end
+        if camera then
+            viewportConnection = camera:GetPropertyChangedSignal("ViewportSize"):Connect(updateResponsiveScale)
+        end
+        updateResponsiveScale()
+    end
+
+    cameraConnection = workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(function()
+        bindResponsiveCamera(workspace.CurrentCamera)
+    end)
+    bindResponsiveCamera(responsiveCamera)
+end
 panelAnimating = false
 panelIsOpen = true
 panelTransparency = {}
