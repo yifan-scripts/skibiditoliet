@@ -8,7 +8,6 @@
 local State = setmetatable({}, { __index = getfenv() })
 setfenv(1, State)
 
-print("[Syncware DEBUG] Diagnostic system is running.")
 
 Players = game:GetService("Players")
 Workspace = game:GetService("Workspace")
@@ -227,11 +226,7 @@ enabled = {
     HideUsername = false,
     InstantPrompt = false,
     AutoPickup = false,
-    AutoPrompt = false,
-    AutoVaultCamera = false,
-    AutoVaultTrap = false,
-    AutoVaultTracker = false,
-    AutoVaultDefibrillator = false
+    AutoPrompt = false
 }
 
 --==================================================
@@ -3123,13 +3118,6 @@ function addToggle(pageName, key, label, description, previewColor)
                     stopAutoPickupPrompt(prompt)
                 end
             end
-        elseif string.sub(key, 1, 8) == "AutoVault" and not enabled[key] then
-            for prompt in pairs(autoVaultActivePrompts or {}) do
-                if getAutoVaultToggleKey(prompt) == key then
-                    stopAutoVaultPrompt(prompt)
-                    autoVaultAttemptedPrompts[prompt] = nil
-                end
-            end
         elseif key == "BloodBags" or key == "Ammo" or key == "Breakers" then
             if enabled[key] then
                 for _, mapName in ipairs(MAP_NAMES) do
@@ -3611,11 +3599,6 @@ end)
 addSection("Interaction", "Proximity Settings", "Customize activation time for vault/stand items and activation distance for all prompts.")
 addToggle("Interaction", "InstantPrompt", "Custom Proximity Settings", "Sets activation time for vault/stand items and activation distance for all prompts.")
 addToggle("Interaction", "AutoPrompt", "Auto Stand Prompt", "Automatically holds stand-item prompts until their hold duration completes.")
-addSection("Interaction", "Auto Vault", "Automatically activates selected vaults when their normal proximity prompt appears.")
-addToggle("Interaction", "AutoVaultCamera", "Camera Vault", "Automatically activates Camera vault prompts.")
-addToggle("Interaction", "AutoVaultTrap", "Trap Vault", "Automatically activates Trap vault prompts.")
-addToggle("Interaction", "AutoVaultTracker", "Tracker Vault", "Automatically activates Tracker vault prompts.")
-addToggle("Interaction", "AutoVaultDefibrillator", "Defibrillator Vault", "Automatically activates Defibrillator vault prompts.")
 originalPromptHoldDurations = setmetatable({}, {__mode = "k"})
 originalPromptMaxDistances = setmetatable({}, {__mode = "k"})
 
@@ -3661,60 +3644,6 @@ function isStandItemPrompt(prompt)
         ancestor = ancestor.Parent
     end
     return false
-end
-
--- Identify the selected vault category from the item stored inside VaultItem.
--- This works for both ItemVault and ClawVault wrappers because it does not
--- depend on the outer vault model's name.
-function getAutoVaultToggleKey(prompt)
-    if not prompt or not prompt:IsA("ProximityPrompt") then return nil end
-    local vaultItem = nil
-    local ancestor = prompt.Parent
-    while ancestor and ancestor ~= Workspace do
-        if ancestor.Name == "VaultItem" then
-            vaultItem = ancestor
-            break
-        end
-        ancestor = ancestor.Parent
-    end
-    if not vaultItem then return nil end
-
-    -- Use the same item identifiers as the ESP vault scanner:
-    -- photo, Defibrillator, TrackerDisc, and Pod. Do not infer the
-    -- category from the outer ItemVault/ClawVault model name.
-    local categoryByItemName = {
-        photo = "VaultCameras",
-        Defibrillator = "VaultDefibrillators",
-        TrackerDisc = "VaultTrackers",
-        Pod = "VaultTraps"
-    }
-    local autoVaultToggleByCategory = {
-        VaultCameras = "AutoVaultCamera",
-        VaultDefibrillators = "AutoVaultDefibrillator",
-        VaultTrackers = "AutoVaultTracker",
-        VaultTraps = "AutoVaultTrap"
-    }
-    for _, descendant in ipairs(vaultItem:GetDescendants()) do
-        local category = categoryByItemName[descendant.Name]
-        local toggleKey = category and autoVaultToggleByCategory[category]
-        if toggleKey then return toggleKey end
-    end
-    return nil
-end
-
--- Temporary Auto Vault diagnostics. These messages are printed to the executor console.
-autoVaultDiagnosticSeen = setmetatable({}, {__mode = "k"})
-
-function getAutoVaultDiagnosticInfo(prompt)
-    if not prompt or not prompt:IsA("ProximityPrompt") then return false, nil end
-    local ancestor = prompt.Parent
-    while ancestor and ancestor ~= Workspace do
-        if ancestor.Name == "VaultItem" then
-            return true, getAutoVaultToggleKey(prompt)
-        end
-        ancestor = ancestor.Parent
-    end
-    return false, nil
 end
 
 function isActivationTimeExcluded(prompt)
@@ -3780,9 +3709,8 @@ promptAddedConnection = Workspace.DescendantAdded:Connect(function(object)
 end)
 
 -- Automatic holding uses only prompts Roblox has actually shown to the local player.
--- Auto Pickup targets ammo/medkits wherever they appear. Auto Prompt separately
--- targets ammo/medkits wherever they appear; Auto Prompt targets stand items;
--- Auto Vault handles selected instant vault prompts. PromptShown preserves normal visibility.
+-- Auto Pickup targets ammo/medkits wherever they appear. Auto Stand Prompt
+-- targets stand items. PromptShown preserves normal prompt visibility.
 autoPickupActivePrompts = setmetatable({}, {__mode = "k"})
 
 function getAutoPickupPromptType(prompt)
@@ -3952,118 +3880,22 @@ function startAutoPickupPrompt(prompt)
     end)
 end
 
-autoVaultAttemptedPrompts = setmetatable({}, {__mode = "k"})
-autoVaultActivePrompts = setmetatable({}, {__mode = "k"})
-autoVaultTriggeredPrompts = setmetatable({}, {__mode = "k"})
-
-function stopAutoVaultPrompt(prompt)
-    if not prompt or not autoVaultActivePrompts[prompt] then return end
-    autoVaultActivePrompts[prompt] = nil
-    pcall(function() prompt:InputHoldEnd() end)
-end
-
-function startAutoVaultPrompt(prompt)
-    if not prompt or not prompt.Parent or not prompt:IsA("ProximityPrompt") then return end
-    if not prompt.Enabled or not prompt:IsDescendantOf(Workspace) or isBloodBagPrompt(prompt) then return end
-    local isVaultPrompt, toggleKey = getAutoVaultDiagnosticInfo(prompt)
-    if not toggleKey then
-        if isVaultPrompt and not autoVaultDiagnosticSeen[prompt] then
-            autoVaultDiagnosticSeen[prompt] = true
-            print("[Auto Vault][DEBUG] Vault prompt detected, but item category was not recognized:", prompt.Name, prompt:GetFullName())
-        end
-        return
-    end
-    if not enabled[toggleKey] then
-        if not autoVaultDiagnosticSeen[prompt] then
-            autoVaultDiagnosticSeen[prompt] = true
-            print("[Auto Vault][DEBUG] Category identified:", toggleKey, "| Toggle is OFF | Prompt:", prompt.Name)
-        end
-        return
-    end
-    if autoVaultAttemptedPrompts[prompt] or autoVaultActivePrompts[prompt] or autoVaultTriggeredPrompts[prompt] then return end
-
-    -- Vault prompts are instant (HoldDuration = 0). Start and release the
-    -- prompt input on separate scheduler steps, then retry briefly if Roblox
-    -- does not report a trigger. This is intentionally separate from the
-    -- full-duration hold routine used by Auto Stand Prompt.
-    autoVaultAttemptedPrompts[prompt] = true
-    local attemptToken = {}
-    autoVaultActivePrompts[prompt] = attemptToken
-    if not autoVaultDiagnosticSeen[prompt] then
-        autoVaultDiagnosticSeen[prompt] = true
-        print("[Auto Vault][DEBUG] Category identified:", toggleKey, "| Toggle is ON | Activation attempt starting:", prompt.Name, "| HoldDuration:", prompt.HoldDuration)
-    end
-    task.spawn(function()
-        for attempt = 1, 3 do
-            if autoVaultActivePrompts[prompt] ~= attemptToken
-                or not prompt.Parent
-                or not autoPickupVisiblePrompts[prompt]
-                or not prompt.Enabled
-                or not enabled[toggleKey]
-                or autoVaultTriggeredPrompts[prompt] then
-                break
-            end
-
-            local ok, inputError = pcall(function()
-                prompt:InputHoldBegin()
-            end)
-            if ok then
-                print("[Auto Vault][DEBUG] InputHoldBegin call completed for:", prompt.Name, "| Attempt:", attempt)
-            else
-                print("[Auto Vault][DEBUG] InputHoldBegin failed for:", prompt.Name, "| Error:", tostring(inputError))
-                break
-            end
-
-            task.wait(0.1)
-            if autoVaultActivePrompts[prompt] ~= attemptToken then break end
-            pcall(function() prompt:InputHoldEnd() end)
-
-            if attempt < 3 then
-                task.wait(0.25)
-            end
-        end
-
-        if autoVaultActivePrompts[prompt] == attemptToken then
-            autoVaultActivePrompts[prompt] = nil
-        end
-        if not autoVaultTriggeredPrompts[prompt] then
-            print("[Auto Vault][DEBUG] No PromptTriggered confirmation after activation attempts for:", prompt.Name)
-        end
-    end)
-end
-
 autoPickupVisiblePrompts = setmetatable({}, {__mode = "k"})
 
 autoPickupPromptShownConnection = ProximityPromptService.PromptShown:Connect(function(prompt)
     autoPickupVisiblePrompts[prompt] = true
-    local isVaultPrompt, toggleKey = getAutoVaultDiagnosticInfo(prompt)
-    if isVaultPrompt then
-        local categoryStatus = toggleKey or "Unknown category"
-        local toggleStatus = toggleKey and (enabled[toggleKey] and "ON" or "OFF") or "N/A"
-        print("[Auto Vault][DEBUG] Prompt detected:", prompt.Name, "| Item:", categoryStatus, "| Toggle:", toggleStatus, "| HoldDuration:", prompt.HoldDuration)
-    end
     if enabled.AutoPickup or enabled.AutoPrompt then
         startAutoPickupPrompt(prompt)
     end
-    startAutoVaultPrompt(prompt)
 end)
 
 autoPickupPromptHiddenConnection = ProximityPromptService.PromptHidden:Connect(function(prompt)
     autoPickupVisiblePrompts[prompt] = nil
     stopAutoPickupPrompt(prompt)
-    autoVaultAttemptedPrompts[prompt] = nil
-    autoVaultTriggeredPrompts[prompt] = nil
-    stopAutoVaultPrompt(prompt)
 end)
 
 autoPickupPromptTriggeredConnection = ProximityPromptService.PromptTriggered:Connect(function(prompt)
-    local isVaultPrompt = getAutoVaultDiagnosticInfo(prompt)
-    if isVaultPrompt then
-        print("[Auto Vault][DEBUG] PromptTriggered event received:", prompt.Name)
-    end
-    autoVaultTriggeredPrompts[prompt] = true
     stopAutoPickupPrompt(prompt)
-    stopAutoVaultPrompt(prompt)
 end)
 
 -- Re-check prompts that remain visible. This lets Auto Pickup resume when
@@ -4075,10 +3907,7 @@ task.spawn(function()
             if not prompt or not prompt.Parent or not prompt:IsDescendantOf(Workspace) then
                 autoPickupVisiblePrompts[prompt] = nil
                 stopAutoPickupPrompt(prompt)
-                stopAutoVaultPrompt(prompt)
-                autoVaultAttemptedPrompts[prompt] = nil
-            elseif (enabled.AutoPickup or enabled.AutoPrompt or enabled.AutoVaultCamera or enabled.AutoVaultTrap or enabled.AutoVaultTracker or enabled.AutoVaultDefibrillator) and prompt.Enabled then
-                startAutoVaultPrompt(prompt)
+            elseif (enabled.AutoPickup or enabled.AutoPrompt) and prompt.Enabled then
                 local promptType = getAutoPickupPromptType(prompt)
                 local isPickupPrompt = promptType == "Ammo" or promptType == "Medkit"
                 local autoPickupAllowed = enabled.AutoPickup and isPickupPrompt and canAutoPickupPrompt(prompt)
@@ -4095,8 +3924,6 @@ task.spawn(function()
                 end
             else
                 stopAutoPickupPrompt(prompt)
-                stopAutoVaultPrompt(prompt)
-                autoVaultAttemptedPrompts[prompt] = nil
             end
         end
     end
