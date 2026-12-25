@@ -2912,6 +2912,9 @@ pages = {}
 navButtons = {}
 navIconCanvases = {}
 navLabels = {}
+navIconPlates = {}
+navSelectionBars = {}
+navSelectedName = nil
 activePage = nil
 
 tabInfo = {
@@ -2975,6 +2978,25 @@ local function iconLine(parent, x, y, w, h, rotation)
     line.Parent = parent
     return line
 end
+local function iconSegment(parent, x1, y1, x2, y2, thickness)
+    local dx, dy = x2 - x1, y2 - y1
+    local length = math.sqrt(dx * dx + dy * dy)
+    local line = Instance.new("Frame")
+    line.BorderSizePixel = 0
+    line.BackgroundColor3 = TAB_ICON_WHITE
+    line.AnchorPoint = Vector2.new(0.5, 0.5)
+    line.Position = UDim2.fromOffset((x1 + x2) / 2, (y1 + y2) / 2)
+    line.Size = UDim2.fromOffset(length, thickness or 1.7)
+    line.Rotation = math.deg(math.atan2(dy, dx))
+    line.Parent = parent
+    return line
+end
+local function iconPath(parent, points, thickness)
+    for index = 1, #points - 1 do
+        local a, b = points[index], points[index + 1]
+        iconSegment(parent, a[1], a[2], b[1], b[2], thickness)
+    end
+end
 local function iconCircle(parent, x, y, w, h, thickness)
     local shape = Instance.new("Frame")
     shape.BackgroundTransparency = 1
@@ -3019,8 +3041,10 @@ local function drawTabIcon(parent, kind)
         iconLine(parent, 11, 4, 2, 14, 45); iconLine(parent, 4, 11, 14, 2, 45)
         iconCircle(parent, 8, 8, 6, 6, 1.2)
     elseif kind == "interaction" then
-        iconLine(parent, 5, 3, 2, 15, -18); iconLine(parent, 5, 3, 12, 2, 0)
-        iconLine(parent, 10, 11, 9, 2, 45); iconLine(parent, 13, 15, 6, 2, 65)
+        -- Pointer/click glyph: a recognizable cursor silhouette with click rays.
+        iconPath(parent, {{5, 2}, {5, 16}, {9, 12}, {13, 20}, {16, 18}, {12, 10}, {19, 10}, {5, 2}}, 1.8)
+        iconSegment(parent, 17, 3, 20, 1, 1.5)
+        iconSegment(parent, 20, 6, 22, 6, 1.5)
     elseif kind == "items" then
         iconBox(parent, 3, 5, 16, 14, 2); iconLine(parent, 11, 5, 2, 14, 0)
         iconLine(parent, 6, 9, 12, 2, -25)
@@ -3054,36 +3078,94 @@ local function drawTabIcon(parent, kind)
     end
 end
 
+local navCategoryByName = {
+    Overview = "GENERAL", Players = "GENERAL", Admin = "GENERAL",
+    ["Skin Changer"] = "GENERAL", Interaction = "GENERAL", Items = "GENERAL",
+    World = "WORLD", Stands = "WORLD", Vaults = "WORLD",
+    Notifications = "PREFERENCES", Privacy = "PREFERENCES", Settings = "PREFERENCES",
+    Credits = "ABOUT"
+}
+local categoryOrder = {"GENERAL", "WORLD", "PREFERENCES", "ABOUT"}
+local categorySeen = {}
+local navOrder = 0
+
 for _, info in ipairs(tabInfo) do
     local name, iconKind, description = info[1], info[2], info[3]
+    local category = navCategoryByName[name] or "GENERAL"
+    if not categorySeen[category] then
+        categorySeen[category] = true
+        navOrder += 1
+        local headingWrap = Instance.new("Frame")
+        headingWrap.Name = category .. "NavigationHeading"
+        headingWrap.Size = UDim2.new(1, -2, 0, 19)
+        headingWrap.BackgroundTransparency = 1
+        headingWrap.LayoutOrder = navOrder
+        headingWrap.Parent = navScroll
+
+        local heading = Instance.new("TextLabel")
+        heading.BackgroundTransparency = 1
+        heading.Position = UDim2.fromOffset(7, 1)
+        heading.Size = UDim2.new(0, 92, 1, -1)
+        heading.Font = Enum.Font.GothamBold
+        heading.Text = category
+        heading.TextColor3 = Color3.fromRGB(151, 143, 166)
+        heading.TextSize = 9
+        heading.TextXAlignment = Enum.TextXAlignment.Left
+        heading.TextYAlignment = Enum.TextYAlignment.Center
+        heading.Parent = headingWrap
+
+        local rule = Instance.new("Frame")
+        rule.BorderSizePixel = 0
+        rule.BackgroundColor3 = Color3.fromRGB(126, 112, 150)
+        rule.BackgroundTransparency = 0.76
+        rule.AnchorPoint = Vector2.new(0, 0.5)
+        rule.Position = UDim2.new(0, 76, 0.5, 0)
+        rule.Size = UDim2.new(1, -84, 0, 1)
+        rule.Parent = headingWrap
+    end
+
+    navOrder += 1
     local button = Instance.new("TextButton")
     button.Name = name .. "Nav"
-    button.Size = UDim2.new(1, -2, 0, 34)
+    button.Size = UDim2.new(1, -2, 0, 36)
+    button.LayoutOrder = navOrder
     button.BackgroundColor3 = SPX_CARD
     button.BackgroundTransparency = 1
-    -- Keep the clickable button text-free. A dedicated label prevents Roblox's
-    -- TextButton text layout/padding from colliding with the icon canvas.
+    button.AutoButtonColor = false
     button.Text = ""
     button.Parent = navScroll
-    Instance.new("UICorner", button).CornerRadius = UDim.new(0, 8)
+    Instance.new("UICorner", button).CornerRadius = UDim.new(0, 9)
+
+    local selectionBar = Instance.new("Frame")
+    selectionBar.Name = "SelectionAccent"
+    selectionBar.AnchorPoint = Vector2.new(0, 0.5)
+    selectionBar.Position = UDim2.new(0, 0, 0.5, 0)
+    selectionBar.Size = UDim2.fromOffset(3, 19)
+    selectionBar.BackgroundColor3 = SPX_ACCENT
+    selectionBar.BorderSizePixel = 0
+    selectionBar.Visible = false
+    selectionBar.Parent = button
+    Instance.new("UICorner", selectionBar).CornerRadius = UDim.new(1, 0)
 
     local iconCanvas = Instance.new("Frame")
     iconCanvas.Name = name .. "Icon"
     iconCanvas.AnchorPoint = Vector2.new(0, 0.5)
     iconCanvas.Position = UDim2.new(0, 8, 0.5, 0)
-    iconCanvas.Size = UDim2.fromOffset(22, 22)
+    iconCanvas.Size = UDim2.fromOffset(24, 24)
+    iconCanvas.BackgroundColor3 = SPX_ACCENT
     iconCanvas.BackgroundTransparency = 1
     iconCanvas.BorderSizePixel = 0
     iconCanvas.ZIndex = button.ZIndex + 1
     iconCanvas.Parent = button
+    Instance.new("UICorner", iconCanvas).CornerRadius = UDim.new(0, 7)
     drawTabIcon(iconCanvas, iconKind)
 
     local tabLabel = Instance.new("TextLabel")
     tabLabel.Name = name .. "Label"
     tabLabel.BackgroundTransparency = 1
     tabLabel.AnchorPoint = Vector2.new(0, 0.5)
-    tabLabel.Position = UDim2.new(0, 40, 0.5, 0)
-    tabLabel.Size = UDim2.new(1, -46, 0, 24)
+    tabLabel.Position = UDim2.new(0, 42, 0.5, 0)
+    tabLabel.Size = UDim2.new(1, -48, 0, 24)
     tabLabel.Font = Enum.Font.GothamMedium
     tabLabel.Text = name
     tabLabel.TextColor3 = SPX_MUTED
@@ -3096,21 +3178,51 @@ for _, info in ipairs(tabInfo) do
 
     navButtons[name] = button
     navIconCanvases[name] = iconCanvas
+    navIconPlates[name] = iconCanvas
     navLabels[name] = tabLabel
+    navSelectionBars[name] = selectionBar
     createPage(name)
+
+    button.MouseEnter:Connect(function()
+        if navSelectedName ~= name then
+            TweenService:Create(button, TweenInfo.new(0.12, Enum.EasingStyle.Quad), {
+                BackgroundTransparency = 0.72
+            }):Play()
+            TweenService:Create(iconCanvas, TweenInfo.new(0.12, Enum.EasingStyle.Quad), {
+                BackgroundTransparency = 0.88
+            }):Play()
+        end
+    end)
+    button.MouseLeave:Connect(function()
+        if navSelectedName ~= name then
+            TweenService:Create(button, TweenInfo.new(0.12, Enum.EasingStyle.Quad), {
+                BackgroundTransparency = 1
+            }):Play()
+            TweenService:Create(iconCanvas, TweenInfo.new(0.12, Enum.EasingStyle.Quad), {
+                BackgroundTransparency = 1
+            }):Play()
+        end
+    end)
 
     button.MouseButton1Click:Connect(function()
         if activePage then pages[activePage].Visible = false end
         activePage = name
+        navSelectedName = name
         pages[name].Visible = true
         pageTitle.Text = name
         pageSubtitle.Text = description
         for tabName, nav in pairs(navButtons) do
             local selected = tabName == name
-            nav.BackgroundTransparency = selected and 0 or 1
+            nav.BackgroundTransparency = selected and 0.18 or 1
             nav.BackgroundColor3 = selected and SPX_ACCENT or SPX_CARD
             if navLabels[tabName] then
                 navLabels[tabName].TextColor3 = selected and SPX_TEXT or SPX_MUTED
+            end
+            if navSelectionBars[tabName] then
+                navSelectionBars[tabName].Visible = selected
+            end
+            if navIconPlates[tabName] then
+                navIconPlates[tabName].BackgroundTransparency = selected and 0.78 or 1
             end
         end
     end)
@@ -3775,9 +3887,15 @@ function applyThemeColors()
     for _, page in pairs(pages) do
         page.ScrollBarImageColor3 = primaryThemeColor
     end
-    for _, nav in pairs(navButtons) do
-        if nav.BackgroundTransparency < 1 then
+    for tabName, nav in pairs(navButtons) do
+        if navSelectedName == tabName then
             nav.BackgroundColor3 = primaryThemeColor
+            if navSelectionBars[tabName] then
+                navSelectionBars[tabName].BackgroundColor3 = primaryThemeColor
+            end
+            if navIconPlates[tabName] then
+                navIconPlates[tabName].BackgroundColor3 = primaryThemeColor
+            end
         end
     end
     for _, entry in ipairs(themeSliderFills) do
@@ -5814,9 +5932,12 @@ activePage = "Overview"
 pages.Overview.Visible = true
 pageTitle.Text = "Overview"
 pageSubtitle.Text = "Your session at a glance"
-navButtons.Overview.BackgroundTransparency = 0
+navSelectedName = "Overview"
+navButtons.Overview.BackgroundTransparency = 0.18
 navButtons.Overview.BackgroundColor3 = SPX_ACCENT
 if navLabels.Overview then navLabels.Overview.TextColor3 = SPX_TEXT end
+if navSelectionBars.Overview then navSelectionBars.Overview.Visible = true end
+if navIconPlates.Overview then navIconPlates.Overview.BackgroundTransparency = 0.78 end
 scanSpecialTargets()
 if not enabled.PlayerESP then
     for _, highlight in pairs(playerHighlights) do
