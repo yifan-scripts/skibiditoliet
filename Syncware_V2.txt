@@ -13,6 +13,7 @@ Players = game:GetService("Players")
 Workspace = game:GetService("Workspace")
 TweenService = game:GetService("TweenService")
 UserInputService = game:GetService("UserInputService")
+ProximityPromptService = game:GetService("ProximityPromptService")
 
 LocalPlayer = Players.LocalPlayer
 PlayerGui = LocalPlayer:WaitForChild("PlayerGui")
@@ -223,7 +224,8 @@ enabled = {
     -- Board-only privacy controls.
     StreamMode = false,
     HideUsername = false,
-    InstantPrompt = false
+    InstantPrompt = false,
+    AutoPickup = false
 }
 
 --==================================================
@@ -3099,6 +3101,10 @@ function addToggle(pageName, key, label, description, previewColor)
             for prompt in pairs(originalPromptHoldDurations or {}) do
                 if prompt and prompt.Parent then applyInstantPrompt(prompt) end
             end
+        elseif key == "AutoPickup" and not enabled.AutoPickup then
+            for prompt in pairs(autoPickupActivePrompts or {}) do
+                stopAutoPickupPrompt(prompt)
+            end
         elseif key == "BloodBags" or key == "Ammo" or key == "Breakers" then
             if enabled[key] then
                 for _, mapName in ipairs(MAP_NAMES) do
@@ -3571,6 +3577,8 @@ function addActionButton(pageName, label, callback, danger)
     return b
 end
 
+addSection("Interaction", "Pickup Automation", "Automatically activates normal ammo and medkit prompts when they appear.")
+addToggle("Interaction", "AutoPickup", "Auto Pickup", "Automatically picks up ammo boxes and medkits when their normal prompt appears.")
 addSection("Interaction", "Proximity Settings", "Customize prompt hold time and local activation distance. Changes apply while the toggle is ON.")
 addToggle("Interaction", "InstantPrompt", "Custom Proximity Settings", "Applies your selected values to detected prompts.")
 originalPromptHoldDurations = setmetatable({}, {__mode = "k"})
@@ -3651,6 +3659,88 @@ promptAddedConnection = Workspace.DescendantAdded:Connect(function(object)
             if object.Parent then applyInstantPrompt(object) end
         end)
     end
+end)
+
+-- Auto Pickup uses only prompts Roblox has actually shown to the local player.
+-- PromptShown is raised by the normal proximity system, so line-of-sight,
+-- enabled state, and the game's configured activation distance remain in effect.
+autoPickupActivePrompts = setmetatable({}, {__mode = "k"})
+
+function getAutoPickupPromptType(prompt)
+    if not prompt or not prompt:IsA("ProximityPrompt") then return nil end
+
+    local labels = string.lower(tostring(prompt.ActionText or "") .. " " .. tostring(prompt.ObjectText or ""))
+    local ancestor = prompt.Parent
+
+    while ancestor and ancestor ~= Workspace do
+        local name = string.lower(ancestor.Name):gsub("[^%w]", "")
+        if string.find(name, "ammo", 1, true)
+            or string.find(name, "bullet", 1, true)
+            or string.find(name, "bulletsbox", 1, true) then
+            return "Ammo"
+        end
+        if string.find(name, "medkit", 1, true)
+            or string.find(name, "medicalkit", 1, true)
+            or string.find(name, "medkits", 1, true) then
+            return "Medkit"
+        end
+        ancestor = ancestor.Parent
+    end
+
+    local normalizedLabels = labels:gsub("[^%w]", "")
+    if string.find(normalizedLabels, "ammo", 1, true)
+        or string.find(normalizedLabels, "bullet", 1, true) then
+        return "Ammo"
+    end
+    if string.find(normalizedLabels, "medkit", 1, true)
+        or string.find(normalizedLabels, "medicalkit", 1, true)
+        or string.find(normalizedLabels, "firstaid", 1, true) then
+        return "Medkit"
+    end
+
+    return nil
+end
+
+function stopAutoPickupPrompt(prompt)
+    if not prompt or not autoPickupActivePrompts[prompt] then return end
+    autoPickupActivePrompts[prompt] = nil
+    pcall(function()
+        prompt:InputHoldEnd()
+    end)
+end
+
+function startAutoPickupPrompt(prompt)
+    if not enabled.AutoPickup or not prompt or not prompt.Parent then return end
+    if not prompt:IsA("ProximityPrompt") or not prompt.Enabled then return end
+    if not prompt:IsDescendantOf(Workspace) or not getAutoPickupPromptType(prompt) then return end
+    if autoPickupActivePrompts[prompt] then return end
+
+    autoPickupActivePrompts[prompt] = true
+    local holdDuration = math.max(tonumber(prompt.HoldDuration) or 0, 0)
+
+    local ok = pcall(function()
+        prompt:InputHoldBegin()
+    end)
+    if not ok then
+        autoPickupActivePrompts[prompt] = nil
+        return
+    end
+
+    task.delay(math.max(holdDuration, 0.05), function()
+        if autoPickupActivePrompts[prompt] then
+            stopAutoPickupPrompt(prompt)
+        end
+    end)
+end
+
+autoPickupPromptShownConnection = ProximityPromptService.PromptShown:Connect(function(prompt)
+    if enabled.AutoPickup then
+        startAutoPickupPrompt(prompt)
+    end
+end)
+
+autoPickupPromptHiddenConnection = ProximityPromptService.PromptHidden:Connect(function(prompt)
+    stopAutoPickupPrompt(prompt)
 end)
 
 -- Client-local lighting controls. Settings are re-applied after game phase changes.
