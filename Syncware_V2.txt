@@ -3129,10 +3129,14 @@ local function drawTabIcon(parent, kind)
         iconSegment(parent, 1.5, 12, 4, 12, 1.8)
         iconSegment(parent, 20, 12, 22.5, 12, 1.8)
     elseif kind == "knife-skins" then
-        -- Minimal diagonal knife silhouette: pointed blade, guard, and handle.
-        iconPath(parent, {{3, 4}, {14, 12}, {11, 15}, {3, 4}}, 2)
-        iconSegment(parent, 11, 15, 15, 11, 2.2)
-        iconSegment(parent, 13, 16, 20, 21, 4)
+        -- Simple glove silhouette: four rounded fingers, a broad palm, and a thumb.
+        iconBox(parent, 5, 3, 3, 9, 1.5)
+        iconBox(parent, 8.5, 2, 3, 10, 1.5)
+        iconBox(parent, 12, 2.5, 3, 9.5, 1.5)
+        iconBox(parent, 15.5, 4, 3, 8, 1.5)
+        iconBox(parent, 5, 10, 13.5, 10, 3)
+        iconSegment(parent, 5.5, 13, 2.5, 16, 2)
+        iconSegment(parent, 2.5, 16, 5.5, 19, 2)
     elseif kind == "interaction" then
         -- Pointer/click glyph: a recognizable cursor silhouette with click rays.
         iconPath(parent, {{5, 2}, {5, 16}, {9, 12}, {13, 20}, {16, 18}, {12, 10}, {19, 10}, {5, 2}}, 1.8)
