@@ -3701,6 +3701,21 @@ function getAutoVaultToggleKey(prompt)
     return nil
 end
 
+-- Temporary Auto Vault diagnostics. These messages are printed to the executor console.
+autoVaultDiagnosticSeen = setmetatable({}, {__mode = "k"})
+
+function getAutoVaultDiagnosticInfo(prompt)
+    if not prompt or not prompt:IsA("ProximityPrompt") then return false, nil end
+    local ancestor = prompt.Parent
+    while ancestor and ancestor ~= Workspace do
+        if ancestor.Name == "VaultItem" then
+            return true, getAutoVaultToggleKey(prompt)
+        end
+        ancestor = ancestor.Parent
+    end
+    return false, nil
+end
+
 function isActivationTimeExcluded(prompt)
     return isBloodBagPrompt(prompt) or not isVaultOrStandItemPrompt(prompt)
 end
@@ -3949,8 +3964,21 @@ end
 function startAutoVaultPrompt(prompt)
     if not prompt or not prompt.Parent or not prompt:IsA("ProximityPrompt") then return end
     if not prompt.Enabled or not prompt:IsDescendantOf(Workspace) or isBloodBagPrompt(prompt) then return end
-    local toggleKey = getAutoVaultToggleKey(prompt)
-    if not toggleKey or not enabled[toggleKey] then return end
+    local isVaultPrompt, toggleKey = getAutoVaultDiagnosticInfo(prompt)
+    if not toggleKey then
+        if isVaultPrompt and not autoVaultDiagnosticSeen[prompt] then
+            autoVaultDiagnosticSeen[prompt] = true
+            print("[Auto Vault][DEBUG] Vault prompt detected, but item category was not recognized:", prompt.Name, prompt:GetFullName())
+        end
+        return
+    end
+    if not enabled[toggleKey] then
+        if not autoVaultDiagnosticSeen[prompt] then
+            autoVaultDiagnosticSeen[prompt] = true
+            print("[Auto Vault][DEBUG] Category identified:", toggleKey, "| Toggle is OFF | Prompt:", prompt.Name)
+        end
+        return
+    end
     if autoVaultAttemptedPrompts[prompt] or autoVaultActivePrompts[prompt] or autoVaultTriggeredPrompts[prompt] then return end
 
     -- Vault prompts are instant (HoldDuration = 0). Start and release the
@@ -3960,6 +3988,10 @@ function startAutoVaultPrompt(prompt)
     autoVaultAttemptedPrompts[prompt] = true
     local attemptToken = {}
     autoVaultActivePrompts[prompt] = attemptToken
+    if not autoVaultDiagnosticSeen[prompt] then
+        autoVaultDiagnosticSeen[prompt] = true
+        print("[Auto Vault][DEBUG] Category identified:", toggleKey, "| Toggle is ON | Activation attempt starting:", prompt.Name, "| HoldDuration:", prompt.HoldDuration)
+    end
     task.spawn(function()
         for attempt = 1, 3 do
             if autoVaultActivePrompts[prompt] ~= attemptToken
@@ -3971,10 +4003,15 @@ function startAutoVaultPrompt(prompt)
                 break
             end
 
-            local ok = pcall(function()
+            local ok, inputError = pcall(function()
                 prompt:InputHoldBegin()
             end)
-            if not ok then break end
+            if ok then
+                print("[Auto Vault][DEBUG] InputHoldBegin call completed for:", prompt.Name, "| Attempt:", attempt)
+            else
+                print("[Auto Vault][DEBUG] InputHoldBegin failed for:", prompt.Name, "| Error:", tostring(inputError))
+                break
+            end
 
             task.wait(0.1)
             if autoVaultActivePrompts[prompt] ~= attemptToken then break end
@@ -3988,6 +4025,9 @@ function startAutoVaultPrompt(prompt)
         if autoVaultActivePrompts[prompt] == attemptToken then
             autoVaultActivePrompts[prompt] = nil
         end
+        if not autoVaultTriggeredPrompts[prompt] then
+            print("[Auto Vault][DEBUG] No PromptTriggered confirmation after activation attempts for:", prompt.Name)
+        end
     end)
 end
 
@@ -3995,6 +4035,12 @@ autoPickupVisiblePrompts = setmetatable({}, {__mode = "k"})
 
 autoPickupPromptShownConnection = ProximityPromptService.PromptShown:Connect(function(prompt)
     autoPickupVisiblePrompts[prompt] = true
+    local isVaultPrompt, toggleKey = getAutoVaultDiagnosticInfo(prompt)
+    if isVaultPrompt then
+        local categoryStatus = toggleKey or "Unknown category"
+        local toggleStatus = toggleKey and (enabled[toggleKey] and "ON" or "OFF") or "N/A"
+        print("[Auto Vault][DEBUG] Prompt detected:", prompt.Name, "| Item:", categoryStatus, "| Toggle:", toggleStatus, "| HoldDuration:", prompt.HoldDuration)
+    end
     if enabled.AutoPickup or enabled.AutoPrompt then
         startAutoPickupPrompt(prompt)
     end
@@ -4010,6 +4056,10 @@ autoPickupPromptHiddenConnection = ProximityPromptService.PromptHidden:Connect(f
 end)
 
 autoPickupPromptTriggeredConnection = ProximityPromptService.PromptTriggered:Connect(function(prompt)
+    local isVaultPrompt = getAutoVaultDiagnosticInfo(prompt)
+    if isVaultPrompt then
+        print("[Auto Vault][DEBUG] PromptTriggered event received:", prompt.Name)
+    end
     autoVaultTriggeredPrompts[prompt] = true
     stopAutoPickupPrompt(prompt)
     stopAutoVaultPrompt(prompt)
