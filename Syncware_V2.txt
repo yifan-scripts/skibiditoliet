@@ -2903,6 +2903,7 @@ pageHolder.Parent = content
 pages = {}
 navButtons = {}
 navIconCanvases = {}
+navLabels = {}
 activePage = nil
 
 tabInfo = {
@@ -3052,28 +3053,41 @@ for _, info in ipairs(tabInfo) do
     button.Size = UDim2.new(1, -2, 0, 34)
     button.BackgroundColor3 = SPX_CARD
     button.BackgroundTransparency = 1
-    button.Text = name
-    button.TextColor3 = SPX_MUTED
-    button.TextSize = 12
-    button.Font = Enum.Font.GothamMedium
-    button.TextXAlignment = Enum.TextXAlignment.Left
+    -- Keep the clickable button text-free. A dedicated label prevents Roblox's
+    -- TextButton text layout/padding from colliding with the icon canvas.
+    button.Text = ""
     button.Parent = navScroll
-    local p = Instance.new("UIPadding")
-    p.PaddingLeft = UDim.new(0, 40)
-    p.Parent = button
     Instance.new("UICorner", button).CornerRadius = UDim.new(0, 8)
 
     local iconCanvas = Instance.new("Frame")
     iconCanvas.Name = name .. "Icon"
-    iconCanvas.Position = UDim2.fromOffset(8, 6)
+    iconCanvas.AnchorPoint = Vector2.new(0, 0.5)
+    iconCanvas.Position = UDim2.new(0, 8, 0.5, 0)
     iconCanvas.Size = UDim2.fromOffset(22, 22)
     iconCanvas.BackgroundTransparency = 1
     iconCanvas.BorderSizePixel = 0
+    iconCanvas.ZIndex = button.ZIndex + 1
     iconCanvas.Parent = button
     drawTabIcon(iconCanvas, iconKind)
 
+    local tabLabel = Instance.new("TextLabel")
+    tabLabel.Name = name .. "Label"
+    tabLabel.BackgroundTransparency = 1
+    tabLabel.Position = UDim2.new(0, 40, 0, 0)
+    tabLabel.Size = UDim2.new(1, -46, 1, 0)
+    tabLabel.Font = Enum.Font.GothamMedium
+    tabLabel.Text = name
+    tabLabel.TextColor3 = SPX_MUTED
+    tabLabel.TextSize = 12
+    tabLabel.TextXAlignment = Enum.TextXAlignment.Left
+    tabLabel.TextYAlignment = Enum.TextYAlignment.Center
+    tabLabel.TextTruncate = Enum.TextTruncate.AtEnd
+    tabLabel.ZIndex = button.ZIndex + 1
+    tabLabel.Parent = button
+
     navButtons[name] = button
     navIconCanvases[name] = iconCanvas
+    navLabels[name] = tabLabel
     createPage(name)
 
     button.MouseButton1Click:Connect(function()
@@ -3086,7 +3100,9 @@ for _, info in ipairs(tabInfo) do
             local selected = tabName == name
             nav.BackgroundTransparency = selected and 0 or 1
             nav.BackgroundColor3 = selected and SPX_ACCENT or SPX_CARD
-            nav.TextColor3 = selected and SPX_TEXT or SPX_MUTED
+            if navLabels[tabName] then
+                navLabels[tabName].TextColor3 = selected and SPX_TEXT or SPX_MUTED
+            end
         end
     end)
 end
@@ -5791,7 +5807,7 @@ pageTitle.Text = "Overview"
 pageSubtitle.Text = "Your session at a glance"
 navButtons.Overview.BackgroundTransparency = 0
 navButtons.Overview.BackgroundColor3 = SPX_ACCENT
-navButtons.Overview.TextColor3 = SPX_TEXT
+if navLabels.Overview then navLabels.Overview.TextColor3 = SPX_TEXT end
 scanSpecialTargets()
 if not enabled.PlayerESP then
     for _, highlight in pairs(playerHighlights) do
