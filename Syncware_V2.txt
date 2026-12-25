@@ -2632,7 +2632,9 @@ spxGui.Parent = PlayerGui
 panel = Instance.new("Frame")
 panel.Name = "MainPanel"
 panel.Size = UDim2.fromOffset(860, 560)
-panel.Position = UDim2.new(0.5, -430, 0.5, -280)
+-- Anchor the panel by its center so UIScale keeps it centered on narrow screens.
+panel.AnchorPoint = Vector2.new(0.5, 0.5)
+panel.Position = UDim2.fromScale(0.5, 0.5)
 panel.BackgroundColor3 = SPX_BG
 panel.BackgroundTransparency = 0.30
 panel.BorderSizePixel = 0
@@ -5069,7 +5071,9 @@ do
         responsiveScale.Scale = math.clamp(fitScale, 0.30, 1)
 
         -- Keep the panel centered after orientation or viewport changes.
-        panelHomePosition = UDim2.new(0.5, -430, 0.5, -280)
+        -- With a centered AnchorPoint, the scaled panel remains centered at
+        -- every size instead of retaining the old unscaled -430/-280 offsets.
+        panelHomePosition = UDim2.fromScale(0.5, 0.5)
         if not panelAnimating then
             panel.Position = panelHomePosition
         end
