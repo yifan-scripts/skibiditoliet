@@ -3609,7 +3609,7 @@ setAutoPickupMedkitHealthThreshold = addValueSlider("Interaction", "Medkit Healt
 end)
 addSection("Interaction", "Proximity Settings", "Customize activation time for vault/stand items and activation distance for all prompts.")
 addToggle("Interaction", "InstantPrompt", "Custom Proximity Settings", "Sets activation time for vault/stand items and activation distance for all prompts.")
-addToggle("Interaction", "AutoPrompt", "Auto Prompt", "Automatically holds stand-item prompts until their hold duration completes.")
+addToggle("Interaction", "AutoPrompt", "Auto Stand Prompt", "Automatically holds stand-item prompts until their hold duration completes.")
 addSection("Interaction", "Auto Vault", "Automatically activates selected vaults when their normal proximity prompt appears.")
 addToggle("Interaction", "AutoVaultCamera", "Camera Vault", "Automatically activates Camera vault prompts.")
 addToggle("Interaction", "AutoVaultTrap", "Trap Vault", "Automatically activates Trap vault prompts.")
