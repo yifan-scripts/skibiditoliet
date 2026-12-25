@@ -2819,15 +2819,52 @@ profileRoleStroke.Transparency = 0.48
 profileRoleStroke.Thickness = 0.8
 profileRoleStroke.Parent = profileRoleBadge
 
+if isOwner then
+    -- Four-point sparkle drawn with UI frames; no font glyph dependency.
+    local ownerStar = Instance.new("Frame")
+    ownerStar.Name = "OwnerStar"
+    ownerStar.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+    ownerStar.BorderSizePixel = 0
+    ownerStar.AnchorPoint = Vector2.new(0.5, 0.5)
+    ownerStar.Position = UDim2.fromOffset(8, 8.5)
+    ownerStar.Size = UDim2.fromOffset(2, 12)
+    ownerStar.Parent = profileRoleBadge
+    local starCross = Instance.new("Frame")
+    starCross.Name = "OwnerStarCross"
+    starCross.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+    starCross.BorderSizePixel = 0
+    starCross.AnchorPoint = Vector2.new(0.5, 0.5)
+    starCross.Position = UDim2.fromOffset(8, 8.5)
+    starCross.Size = UDim2.fromOffset(12, 2)
+    starCross.Parent = profileRoleBadge
+    local starDiagonalA = Instance.new("Frame")
+    starDiagonalA.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+    starDiagonalA.BorderSizePixel = 0
+    starDiagonalA.AnchorPoint = Vector2.new(0.5, 0.5)
+    starDiagonalA.Position = UDim2.fromOffset(8, 8.5)
+    starDiagonalA.Size = UDim2.fromOffset(8, 1.2)
+    starDiagonalA.Rotation = 45
+    starDiagonalA.Parent = profileRoleBadge
+    local starDiagonalB = Instance.new("Frame")
+    starDiagonalB.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+    starDiagonalB.BorderSizePixel = 0
+    starDiagonalB.AnchorPoint = Vector2.new(0.5, 0.5)
+    starDiagonalB.Position = UDim2.fromOffset(8, 8.5)
+    starDiagonalB.Size = UDim2.fromOffset(8, 1.2)
+    starDiagonalB.Rotation = -45
+    starDiagonalB.Parent = profileRoleBadge
+end
+
 profileRoleText = Instance.new("TextLabel")
 profileRoleText.Name = "Role"
 profileRoleText.BackgroundTransparency = 1
-profileRoleText.Size = UDim2.fromScale(1, 1)
+profileRoleText.Position = isOwner and UDim2.fromOffset(15, 0) or UDim2.fromOffset(0, 0)
+profileRoleText.Size = isOwner and UDim2.new(1, -17, 1, 0) or UDim2.fromScale(1, 1)
 profileRoleText.Font = Enum.Font.GothamBold
-profileRoleText.Text = isOwner and "✦ OWNER" or "USER"
+profileRoleText.Text = isOwner and "OWNER" or "USER"
 profileRoleText.TextColor3 = Color3.fromRGB(255, 255, 255)
 profileRoleText.TextSize = 8
-profileRoleText.TextXAlignment = Enum.TextXAlignment.Center
+profileRoleText.TextXAlignment = isOwner and Enum.TextXAlignment.Left or Enum.TextXAlignment.Center
 profileRoleText.TextYAlignment = Enum.TextYAlignment.Center
 profileRoleText.Parent = profileRoleBadge
 
@@ -3077,24 +3114,34 @@ local function drawTabIcon(parent, kind)
         iconCircle(parent, 3, 3, 7, 7, 1.5); iconCircle(parent, 12, 4, 6, 6, 1.5)
         iconBox(parent, 1, 12, 12, 7, 4); iconBox(parent, 12, 13, 9, 6, 4)
     elseif kind == "skin" then
-        iconLine(parent, 11, 2, 2, 18, 0); iconLine(parent, 2, 11, 18, 2, 0)
-        iconLine(parent, 11, 4, 2, 14, 45); iconLine(parent, 4, 11, 14, 2, 45)
-        iconCircle(parent, 8, 8, 6, 6, 1.2)
+        -- Shirt silhouette with sleeves and a small collar.
+        iconPath(parent, {{7, 3}, {4, 5}, {2, 10}, {6, 12}, {8, 9},
+            {8, 19}, {15, 19}, {15, 9}, {17, 12}, {21, 10}, {18, 5},
+            {15, 3}, {13, 6}, {9, 6}, {7, 3}}, 1.7)
+        iconPath(parent, {{9, 3}, {10, 6}, {12, 6}, {13, 3}}, 1.4)
     elseif kind == "interaction" then
         -- Pointer/click glyph: a recognizable cursor silhouette with click rays.
         iconPath(parent, {{5, 2}, {5, 16}, {9, 12}, {13, 20}, {16, 18}, {12, 10}, {19, 10}, {5, 2}}, 1.8)
         iconSegment(parent, 17, 3, 20, 1, 1.5)
         iconSegment(parent, 20, 6, 22, 6, 1.5)
     elseif kind == "items" then
-        iconBox(parent, 3, 5, 16, 14, 2); iconLine(parent, 11, 5, 2, 14, 0)
-        iconLine(parent, 6, 9, 12, 2, -25)
+        -- Open-top parcel with clearly separated folded flaps.
+        iconPath(parent, {{3, 7}, {11, 3}, {19, 7}, {19, 17}, {11, 21},
+            {3, 17}, {3, 7}}, 1.7)
+        iconPath(parent, {{3, 7}, {11, 11}, {19, 7}}, 1.6)
+        iconSegment(parent, 11, 11, 11, 20, 1.6)
+        iconSegment(parent, 7, 5, 15, 9, 1.3)
     elseif kind == "world" then
-        iconCircle(parent, 2, 2, 18, 18, 1.5); iconCircle(parent, 7, 2, 8, 18, 1.2)
-        iconLine(parent, 3, 10, 16, 1.5, 0); iconLine(parent, 5, 6, 12, 1, 0)
-        iconLine(parent, 5, 14, 12, 1, 0)
+        -- Globe with a central meridian and one clean equator.
+        iconCircle(parent, 2, 2, 18, 18, 1.7)
+        iconSegment(parent, 11, 3, 11, 19, 1.4)
+        iconSegment(parent, 3, 11, 19, 11, 1.4)
+        iconCircle(parent, 6, 2, 10, 18, 1.2)
     elseif kind == "stands" then
-        iconLine(parent, 4, 6, 14, 2, 0); iconLine(parent, 11, 7, 2, 8, 0)
-        iconLine(parent, 5, 15, 12, 2, 0); iconLine(parent, 3, 19, 16, 2, 0)
+        -- Display stand: framed screen, support neck, and broad base.
+        iconPath(parent, {{3, 3}, {19, 3}, {19, 14}, {3, 14}, {3, 3}}, 1.7)
+        iconSegment(parent, 11, 14, 11, 18, 1.7)
+        iconSegment(parent, 7, 19, 15, 19, 1.7)
     elseif kind == "vaults" then
         iconBox(parent, 2, 3, 18, 17, 2); iconCircle(parent, 8, 8, 6, 6, 1.5)
         iconLine(parent, 11, 6, 2, 10, 0); iconLine(parent, 6, 11, 10, 2, 0)
@@ -3858,8 +3905,8 @@ function mixColor(a, b, alpha)
     return a:Lerp(b, math.clamp(alpha, 0, 1))
 end
 
--- Overview dashboard cards.
-function addInfoCard(titleText, valueText, detailText)
+-- Overview dashboard cards: compact, grouped information without fabricated live stats.
+function addInfoCard(titleText, valueText, detailText, accentColor)
     local card = Instance.new("Frame")
     card.Size = UDim2.new(1, -4, 0, 68)
     card.BackgroundColor3 = mixColor(SPX_CARD, SPX_ACCENT, 0.08)
@@ -3868,53 +3915,102 @@ function addInfoCard(titleText, valueText, detailText)
     card.Parent = pages.Overview
     table.insert(glassCardFrames, card)
     Instance.new("UICorner", card).CornerRadius = UDim.new(0, 10)
+
+    local edge = Instance.new("Frame")
+    edge.Name = "AccentEdge"
+    edge.BackgroundColor3 = accentColor or SPX_ACCENT
+    edge.BackgroundTransparency = 0.08
+    edge.BorderSizePixel = 0
+    edge.Position = UDim2.fromOffset(0, 12)
+    edge.Size = UDim2.fromOffset(3, 44)
+    edge.Parent = card
+    Instance.new("UICorner", edge).CornerRadius = UDim.new(1, 0)
+
     local t = Instance.new("TextLabel")
     t.BackgroundTransparency = 1
     t.Position = UDim2.fromOffset(12, 7)
-    t.Size = UDim2.new(1, -24, 0, 18)
-    t.Font = Enum.Font.Gotham
+    t.Size = UDim2.new(1, -24, 0, 16)
+    t.Font = Enum.Font.GothamBold
     t.Text = titleText
     t.TextColor3 = SPX_MUTED
-    t.TextSize = 10
+    t.TextSize = 9
     t.TextXAlignment = Enum.TextXAlignment.Left
     t.Parent = card
+
     local v = Instance.new("TextLabel")
     v.BackgroundTransparency = 1
-    v.Position = UDim2.fromOffset(12, 25)
-    v.Size = UDim2.new(1, -24, 0, 24)
+    v.Position = UDim2.fromOffset(12, 24)
+    v.Size = UDim2.new(1, -24, 0, 22)
     v.Font = Enum.Font.GothamBold
     v.Text = valueText
     v.TextColor3 = SPX_TEXT
     v.TextSize = 14
     v.TextXAlignment = Enum.TextXAlignment.Left
+    v.TextTruncate = Enum.TextTruncate.AtEnd
     v.Parent = card
+
     if detailText then
         local d = Instance.new("TextLabel")
         d.BackgroundTransparency = 1
-        d.Position = UDim2.fromOffset(12, 49)
+        d.Position = UDim2.fromOffset(12, 47)
         d.Size = UDim2.new(1, -24, 0, 14)
         d.Font = Enum.Font.Gotham
         d.Text = detailText
         d.TextColor3 = SPX_MUTED
         d.TextSize = 8
         d.TextXAlignment = Enum.TextXAlignment.Left
+        d.TextTruncate = Enum.TextTruncate.AtEnd
         d.Parent = card
     end
+    return card
 end
-addSection("Overview", "Welcome to Syncware V2", "Live information for this client session.")
+
+addSection("Overview", "Welcome to Syncware V2", "A quick look at your current client setup.")
 accountDisplay = isOwner and displayName or (displayName .. "  •  " .. tostring(LocalPlayer.UserId))
-addInfoCard("ACCOUNT", accountDisplay, isOwner and "Creator / Owner" or "Users")
+addInfoCard("ACCOUNT", accountDisplay, isOwner and "Creator / Owner account" or "Current local player", Color3.fromRGB(166, 133, 235))
+
+local mapCard = Instance.new("Frame")
+mapCard.Name = "CurrentMapCard"
+mapCard.Size = UDim2.new(1, -4, 0, 58)
+mapCard.BackgroundColor3 = mixColor(SPX_CARD, SPX_ACCENT, 0.08)
+mapCard.BackgroundTransparency = glassTransparency
+mapCard.BorderSizePixel = 0
+mapCard.Parent = pages.Overview
+table.insert(glassCardFrames, mapCard)
+Instance.new("UICorner", mapCard).CornerRadius = UDim.new(0, 10)
+local mapEdge = Instance.new("Frame")
+mapEdge.BackgroundColor3 = Color3.fromRGB(111, 174, 220)
+mapEdge.BorderSizePixel = 0
+mapEdge.Position = UDim2.fromOffset(0, 10)
+mapEdge.Size = UDim2.fromOffset(3, 38)
+mapEdge.Parent = mapCard
+Instance.new("UICorner", mapEdge).CornerRadius = UDim.new(1, 0)
+local mapTitle = Instance.new("TextLabel")
+mapTitle.BackgroundTransparency = 1
+mapTitle.Position = UDim2.fromOffset(12, 7)
+mapTitle.Size = UDim2.new(1, -24, 0, 15)
+mapTitle.Font = Enum.Font.GothamBold
+mapTitle.Text = "CURRENT MAP"
+mapTitle.TextColor3 = SPX_MUTED
+mapTitle.TextSize = 9
+mapTitle.TextXAlignment = Enum.TextXAlignment.Left
+mapTitle.Parent = mapCard
 mapInfo = Instance.new("TextLabel")
-mapInfo.Size = UDim2.new(1, -4, 0, 28)
+mapInfo.Name = "MapValue"
+mapInfo.Position = UDim2.fromOffset(12, 24)
+mapInfo.Size = UDim2.new(1, -24, 0, 22)
 mapInfo.BackgroundTransparency = 1
-mapInfo.Font = Enum.Font.GothamMedium
-mapInfo.Text = "Current map: detecting..."
-mapInfo.TextColor3 = SPX_MUTED
-mapInfo.TextSize = 10
+mapInfo.Font = Enum.Font.GothamBold
+mapInfo.Text = "Detecting current map..."
+mapInfo.TextColor3 = SPX_TEXT
+mapInfo.TextSize = 12
 mapInfo.TextXAlignment = Enum.TextXAlignment.Left
-mapInfo.Parent = pages.Overview
-addInfoCard("FEATURES", "Independent toggles", "Player, pickup, stand, vault and notification controls.")
-addInfoCard("SUSPECTS", "2 / 3 collection rules", "Provisional at 2 collections; confirmed at 3.")
+mapInfo.TextTruncate = Enum.TextTruncate.AtEnd
+mapInfo.Parent = mapCard
+
+addInfoCard("FEATURES", "Independent controls", "Player, pickup, stand, vault and notification options.", Color3.fromRGB(105, 174, 190))
+addInfoCard("DETECTION RULES", "2 / 3 collection threshold", "Provisional at 2 collections; confirmed at 3.", Color3.fromRGB(210, 165, 105))
+addInfoCard("INTERFACE", "Glass UI enabled", "Customize theme colors, scale and display preferences in Settings.", Color3.fromRGB(155, 145, 205))
 
 -- Theme Settings: independent primary and secondary HSV color editors.
 function applyThemeColors()
