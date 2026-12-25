@@ -2415,6 +2415,8 @@ proximityHoldDuration = type(settingStore and settingStore.ProximityHoldDuration
     and math.clamp(settingStore.ProximityHoldDuration, 0, 1) or 1
 proximityMaxDistance = type(settingStore and settingStore.ProximityMaxDistance) == "number"
     and math.clamp(settingStore.ProximityMaxDistance, 5, 10) or 5
+autoPickupMedkitHealthThreshold = type(settingStore and settingStore.AutoPickupMedkitHealthThreshold) == "number"
+    and math.clamp(settingStore.AutoPickupMedkitHealthThreshold, 10, 90) or 55
 
 Lighting = game:GetService("Lighting")
 TeleportService = game:GetService("TeleportService")
@@ -2586,6 +2588,7 @@ function saveSettings()
     settingStore.GlassBorderOpacity = glassBorderOpacity
     settingStore.ProximityHoldDuration = proximityHoldDuration
     settingStore.ProximityMaxDistance = proximityMaxDistance
+    settingStore.AutoPickupMedkitHealthThreshold = autoPickupMedkitHealthThreshold
     settingStore.GunSkin = selectedGunSkin or "Reset"
     settingStore.FistsSkin = selectedFistsSkin or "Reset"
     local savedToEnvironment = false
@@ -3579,6 +3582,10 @@ end
 
 addSection("Interaction", "Pickup Automation", "Automatically activates normal ammo and medkit prompts when they appear.")
 addToggle("Interaction", "AutoPickup", "Auto Pickup", "Automatically picks up ammo boxes and medkits when their normal prompt appears.")
+setAutoPickupMedkitHealthThreshold = addValueSlider("Interaction", "Medkit Health Threshold (%)", 10, 90, 1, autoPickupMedkitHealthThreshold, function(v)
+    autoPickupMedkitHealthThreshold = math.clamp(math.floor(v + 0.5), 10, 90)
+    saveSettings()
+end)
 addSection("Interaction", "Proximity Settings", "Customize prompt hold time and local activation distance. Changes apply while the toggle is ON.")
 addToggle("Interaction", "InstantPrompt", "Custom Proximity Settings", "Applies your selected values to detected prompts.")
 originalPromptHoldDurations = setmetatable({}, {__mode = "k"})
@@ -3709,10 +3716,32 @@ function stopAutoPickupPrompt(prompt)
     end)
 end
 
+function getLocalHumanoidHealthPercent()
+    local character = LocalPlayer.Character
+    local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+    if not humanoid or humanoid.MaxHealth <= 0 then return nil end
+    return (humanoid.Health / humanoid.MaxHealth) * 100
+end
+
+function canAutoPickupPrompt(prompt)
+    local promptType = getAutoPickupPromptType(prompt)
+    if promptType == "Medkit" then
+        local healthPercent = getLocalHumanoidHealthPercent()
+        -- If health cannot be read, fail closed rather than collecting blindly.
+        return healthPercent ~= nil and healthPercent <= autoPickupMedkitHealthThreshold
+    elseif promptType == "Ammo" then
+        -- Ammo reserve gating is intentionally not guessed here: the supplied
+        -- script does not identify the game's authoritative reserve-ammo value.
+        return true
+    end
+    return false
+end
+
 function startAutoPickupPrompt(prompt)
     if not enabled.AutoPickup or not prompt or not prompt.Parent then return end
     if not prompt:IsA("ProximityPrompt") or not prompt.Enabled then return end
     if not prompt:IsDescendantOf(Workspace) or not getAutoPickupPromptType(prompt) then return end
+    if not canAutoPickupPrompt(prompt) then return end
     if autoPickupActivePrompts[prompt] then return end
 
     autoPickupActivePrompts[prompt] = true
@@ -3726,7 +3755,9 @@ function startAutoPickupPrompt(prompt)
         return
     end
 
-    task.delay(math.max(holdDuration, 0.05), function()
+    -- A small grace period prevents releasing on the exact frame the hold
+    -- duration elapses, which can otherwise miss the prompt completion.
+    task.delay(math.max(holdDuration, 0.05) + 0.20, function()
         if autoPickupActivePrompts[prompt] then
             stopAutoPickupPrompt(prompt)
         end
