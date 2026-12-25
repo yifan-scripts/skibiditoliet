@@ -2373,15 +2373,20 @@ SPX_MUTED = Color3.fromRGB(163, 151, 181)
 HttpService = game:GetService("HttpService")
 SETTINGS_FILE = "SyncwareV2_Settings.json"
 settingStore = {}
+settingsLoadedFromFile = false
+settingsPersistenceWarningShown = false
 
--- Prefer executor file storage for persistence across full script restarts;
--- retain getgenv as a session fallback when file APIs are unavailable.
+-- File storage is the only script-side option that survives a full rejoin.
+-- getgenv remains a session fallback, but is not treated as disk persistence.
 pcall(function()
     if type(readfile) == "function" then
         local rawSettings = readfile(SETTINGS_FILE)
         if type(rawSettings) == "string" and rawSettings ~= "" then
             local decoded = HttpService:JSONDecode(rawSettings)
-            if type(decoded) == "table" then settingStore = decoded end
+            if type(decoded) == "table" then
+                settingStore = decoded
+                settingsLoadedFromFile = true
+            end
         end
     end
 end)
@@ -2607,17 +2612,20 @@ function saveSettings()
     end)
     local savedToFile = false
     pcall(function()
-        if type(writefile) == "function" then
+        -- Require both APIs: write-only storage cannot restore settings next run.
+        if type(writefile) == "function" and type(readfile) == "function" then
             local encoded = HttpService:JSONEncode(settingStore)
             writefile(SETTINGS_FILE, encoded)
-            if type(readfile) == "function" then
-                local verification = HttpService:JSONDecode(readfile(SETTINGS_FILE))
-                savedToFile = type(verification) == "table"
-            else
-                savedToFile = true
-            end
+            local verification = HttpService:JSONDecode(readfile(SETTINGS_FILE))
+            savedToFile = type(verification) == "table"
+                and verification.GunSkin == settingStore.GunSkin
+                and verification.FistsSkin == settingStore.FistsSkin
         end
     end)
+    if not savedToFile and not settingsPersistenceWarningShown then
+        settingsPersistenceWarningShown = true
+        warn("[Syncware V2] Settings are only saved for this executor session. Persistent skin restore requires working readfile/writefile support.")
+    end
     return savedToFile or savedToEnvironment
 end
 
@@ -4627,10 +4635,10 @@ do
     -- Some game startup code initializes the character/viewmodel after this
     -- script. Re-apply after those initialization passes as well.
     task.spawn(function()
-        task.wait(0.35)
-        applySelectedFistsSkin()
-        task.wait(0.85)
-        applySelectedFistsSkin()
+        for _, delaySeconds in ipairs({0.2, 0.45, 0.9, 1.6, 2.8}) do
+            task.wait(delaySeconds)
+            applySelectedFistsSkin()
+        end
     end)
     LocalPlayer:GetAttributeChangedSignal("FistsSkin"):Connect(function()
         if not applyingSavedFistsSkin then
@@ -4655,6 +4663,19 @@ do
 end
 
 skinToolApplyConnections = setmetatable({}, {__mode = "k"})
+
+-- Game startup can rebuild tool attributes after the first client-side apply.
+-- Retry a few times after creation/equip so saved selections win that race.
+function scheduleSavedGunSkinReapply(tool)
+    for _, delaySeconds in ipairs({0, 0.2, 0.65, 1.4, 2.8}) do
+        task.delay(delaySeconds, function()
+            if tool and tool.Parent and isSupportedPistolTool(tool) then
+                pcall(applySelectedSkinToTool, tool)
+            end
+        end)
+    end
+end
+
 function watchSkinTool(tool)
     if not isSupportedPistolTool(tool) or skinToolApplyConnections[tool] then return end
     local connections = {}
@@ -4670,11 +4691,12 @@ function watchSkinTool(tool)
 
     table.insert(connections, tool.Equipped:Connect(function()
         reapply()
-        task.delay(0.15, reapply)
+        scheduleSavedGunSkinReapply(tool)
     end))
     table.insert(connections, tool:GetAttributeChangedSignal("ownViewModel"):Connect(reapply))
     table.insert(connections, tool:GetAttributeChangedSignal("SkinOwner"):Connect(reapply))
     reapply()
+    scheduleSavedGunSkinReapply(tool)
 end
 
 function watchSkinToolContainer(container)
@@ -4698,15 +4720,22 @@ function setupSkinToolMonitoring(character)
 end
 
 setupSkinToolMonitoring(LocalPlayer.Character)
+-- Cover scripts loaded while the game is still creating the initial tools.
+task.spawn(function()
+    for _, delaySeconds in ipairs({0.25, 0.75, 1.5, 3}) do
+        task.wait(delaySeconds)
+        refreshLocalSkinTools()
+    end
+end)
 LocalPlayer.CharacterAdded:Connect(function(character)
     task.defer(function()
         setupSkinToolMonitoring(character)
         if applySelectedFistsSkin then
-            applySelectedFistsSkin()
-            task.wait(0.25)
-            applySelectedFistsSkin()
+            for _, delaySeconds in ipairs({0.1, 0.35, 0.8, 1.5, 2.5}) do
+                task.wait(delaySeconds)
+                applySelectedFistsSkin()
+            end
         end
-        task.wait(0.2)
         refreshLocalSkinTools()
         task.wait(0.35)
         refreshLocalSkinTools()
