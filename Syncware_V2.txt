@@ -3724,32 +3724,58 @@ function getLocalHumanoidHealthPercent()
 end
 
 function getEquippedReserveAmmoState()
-    local character = LocalPlayer.Character
-    local tool = character and character:FindFirstChildOfClass("Tool")
-    if not tool then return nil end
-
     local replicatedStorage = game:GetService("ReplicatedStorage")
     local ammoConfigModule = replicatedStorage:FindFirstChild("AmmoConfig")
     if not ammoConfigModule or not ammoConfigModule:IsA("ModuleScript") then return nil end
 
     local ok, ammoConfig = pcall(require, ammoConfigModule)
-    if not ok or type(ammoConfig) ~= "table" then return nil end
+    if not ok or type(ammoConfig) ~= "table"
+        or type(ammoConfig.usesReserve) ~= "function"
+        or type(ammoConfig.get) ~= "function" then
+        return nil
+    end
 
-    local usesReserve = false
-    local usesOk = pcall(function()
-        usesReserve = ammoConfig.usesReserve(tool) == true
-    end)
-    if not usesOk or not usesReserve then return nil end
-
-    local currentReserve
-    local readOk = pcall(function()
-        currentReserve = ammoConfig.get(tool)
-    end)
     local maximum = tonumber(ammoConfig.MAX)
-    currentReserve = tonumber(currentReserve)
-    if not readOk or not currentReserve or not maximum or maximum <= 0 then return nil end
+    if not maximum or maximum <= 0 then return nil end
 
-    return currentReserve, maximum
+    -- Check the equipped tool first, then supported firearms in Backpack.
+    -- AmmoConfig stores reserve ammunition on the Tool itself, so requiring
+    -- the firearm to be equipped incorrectly blocked otherwise valid pickups.
+    local containers = {}
+    local character = LocalPlayer.Character
+    local backpack = LocalPlayer:FindFirstChildOfClass("Backpack")
+    if character then table.insert(containers, character) end
+    if backpack then table.insert(containers, backpack) end
+
+    local lowestReserve = nil
+    for _, container in ipairs(containers) do
+        for _, tool in ipairs(container:GetChildren()) do
+            if tool:IsA("Tool") then
+                local usesReserve = false
+                local usesOk = pcall(function()
+                    usesReserve = ammoConfig.usesReserve(tool) == true
+                end)
+
+                if usesOk and usesReserve then
+                    local currentReserve
+                    local readOk = pcall(function()
+                        currentReserve = tonumber(ammoConfig.get(tool))
+                    end)
+
+                    if readOk and currentReserve ~= nil then
+                        -- Use the lowest readable reserve among carried
+                        -- supported firearms, avoiding a full spare weapon
+                        -- masking another carried weapon that still needs ammo.
+                        if lowestReserve == nil or currentReserve < lowestReserve then
+                            lowestReserve = currentReserve
+                        end
+                    end
+                end
+            end
+        end
+    end
+
+    return lowestReserve, maximum
 end
 
 function canAutoPickupPrompt(prompt)
@@ -3759,11 +3785,14 @@ function canAutoPickupPrompt(prompt)
         -- If health cannot be read, fail closed rather than collecting blindly.
         return healthPercent ~= nil and healthPercent <= autoPickupMedkitHealthThreshold
     elseif promptType == "Ammo" then
-        -- AmmoConfig identifies the equipped firearm's reserve through its
-        -- Bullets attribute and exposes the authoritative reserve maximum.
+        -- If a supported firearm is equipped or carried, enforce its reserve cap.
+        -- If none is readable, don't block the normal pickup prompt just because
+        -- the player currently has no firearm equipped.
         local currentReserve, maximum = getEquippedReserveAmmoState()
-        -- If no supported firearm or readable reserve is available, fail closed.
-        return currentReserve ~= nil and maximum ~= nil and currentReserve < maximum
+        if currentReserve == nil or maximum == nil then
+            return true
+        end
+        return currentReserve < maximum
     end
     return false
 end
@@ -3775,21 +3804,25 @@ function startAutoPickupPrompt(prompt)
     if not canAutoPickupPrompt(prompt) then return end
     if autoPickupActivePrompts[prompt] then return end
 
-    autoPickupActivePrompts[prompt] = true
+    local attemptToken = {}
+    autoPickupActivePrompts[prompt] = attemptToken
     local holdDuration = math.max(tonumber(prompt.HoldDuration) or 0, 0)
 
     local ok = pcall(function()
         prompt:InputHoldBegin()
     end)
     if not ok then
-        autoPickupActivePrompts[prompt] = nil
+        if autoPickupActivePrompts[prompt] == attemptToken then
+            autoPickupActivePrompts[prompt] = nil
+        end
         return
     end
 
-    -- A small grace period prevents releasing on the exact frame the hold
-    -- duration elapses, which can otherwise miss the prompt completion.
-    task.delay(math.max(holdDuration, 0.05) + 0.20, function()
-        if autoPickupActivePrompts[prompt] then
+    -- Keep the hold active for the prompt's full configured duration plus
+    -- a small grace period. PromptHidden still cancels immediately if the
+    -- normal prompt leaves range or line of sight.
+    task.delay(holdDuration + 0.25, function()
+        if autoPickupActivePrompts[prompt] == attemptToken then
             stopAutoPickupPrompt(prompt)
         end
     end)
@@ -3806,6 +3839,10 @@ end)
 
 autoPickupPromptHiddenConnection = ProximityPromptService.PromptHidden:Connect(function(prompt)
     autoPickupVisiblePrompts[prompt] = nil
+    stopAutoPickupPrompt(prompt)
+end)
+
+autoPickupPromptTriggeredConnection = ProximityPromptService.PromptTriggered:Connect(function(prompt)
     stopAutoPickupPrompt(prompt)
 end)
 
