@@ -225,7 +225,8 @@ enabled = {
     StreamMode = false,
     HideUsername = false,
     InstantPrompt = false,
-    AutoPickup = false
+    AutoPickup = false,
+    AutoPrompt = false
 }
 
 --==================================================
@@ -3106,7 +3107,17 @@ function addToggle(pageName, key, label, description, previewColor)
             end
         elseif key == "AutoPickup" and not enabled.AutoPickup then
             for prompt in pairs(autoPickupActivePrompts or {}) do
-                stopAutoPickupPrompt(prompt)
+                local promptType = getAutoPickupPromptType(prompt)
+                if promptType == "Ammo" or promptType == "Medkit" then
+                    stopAutoPickupPrompt(prompt)
+                end
+            end
+        elseif key == "AutoPrompt" and not enabled.AutoPrompt then
+            for prompt in pairs(autoPickupActivePrompts or {}) do
+                local promptType = getAutoPickupPromptType(prompt)
+                if promptType ~= "Ammo" and promptType ~= "Medkit" then
+                    stopAutoPickupPrompt(prompt)
+                end
             end
         elseif key == "BloodBags" or key == "Ammo" or key == "Breakers" then
             if enabled[key] then
@@ -3586,13 +3597,14 @@ setAutoPickupMedkitHealthThreshold = addValueSlider("Interaction", "Medkit Healt
     autoPickupMedkitHealthThreshold = math.clamp(math.floor(v + 0.5), 10, 90)
     saveSettings()
 end)
-addSection("Interaction", "Proximity Settings", "Customize prompt hold time and local activation distance. Hold time applies to all prompts except blood bags; distance applies to all prompts.")
-addToggle("Interaction", "InstantPrompt", "Custom Proximity Settings", "Applies your selected values to detected prompts.")
+addSection("Interaction", "Proximity Settings", "Customize activation time for vault/stand items and activation distance for all prompts.")
+addToggle("Interaction", "InstantPrompt", "Custom Proximity Settings", "Sets activation time for vault/stand items and activation distance for all prompts.")
+addToggle("Interaction", "AutoPrompt", "Auto Prompt", "Automatically holds vault and stand item prompts until their hold duration completes.")
 originalPromptHoldDurations = setmetatable({}, {__mode = "k"})
 originalPromptMaxDistances = setmetatable({}, {__mode = "k"})
 
--- Activation Time and automatic holding exclude blood bags only.
--- Max Activation Distance intentionally applies to every ProximityPrompt.
+-- Activation Time and Auto Prompt are limited to VaultItem and StandItem
+-- hierarchies. Max Activation Distance intentionally remains global.
 function isBloodBagPrompt(prompt)
     if not prompt or not prompt:IsA("ProximityPrompt") then return false end
 
@@ -3610,8 +3622,21 @@ function isBloodBagPrompt(prompt)
     return string.find(normalizedLabels, "bloodbag", 1, true) ~= nil
 end
 
+function isVaultOrStandItemPrompt(prompt)
+    if not prompt or not prompt:IsA("ProximityPrompt") then return false end
+    local ancestor = prompt.Parent
+    while ancestor and ancestor ~= Workspace do
+        local normalizedName = string.lower(ancestor.Name):gsub("[^%w]", "")
+        if normalizedName == "vaultitem" or normalizedName == "standitem" then
+            return true
+        end
+        ancestor = ancestor.Parent
+    end
+    return false
+end
+
 function isActivationTimeExcluded(prompt)
-    return isBloodBagPrompt(prompt)
+    return isBloodBagPrompt(prompt) or not isVaultOrStandItemPrompt(prompt)
 end
 
 function applyInstantPrompt(prompt)
@@ -3673,9 +3698,8 @@ promptAddedConnection = Workspace.DescendantAdded:Connect(function(object)
 end)
 
 -- Automatic holding uses only prompts Roblox has actually shown to the local player.
--- It applies to all prompt types except blood bags. Auto Pickup's ammo/medkit
--- health and reserve filters are layered on top when that toggle is enabled.
--- PromptShown preserves Roblox's normal visibility and line-of-sight checks.
+-- Auto Pickup targets ammo/medkits wherever they appear. Auto Prompt separately
+-- targets VaultItem/StandItem prompts only. PromptShown preserves normal visibility.
 autoPickupActivePrompts = setmetatable({}, {__mode = "k"})
 
 function getAutoPickupPromptType(prompt)
@@ -3808,15 +3832,17 @@ function startAutoPickupPrompt(prompt)
     if not prompt:IsDescendantOf(Workspace) or isBloodBagPrompt(prompt) then return end
 
     local promptType = getAutoPickupPromptType(prompt)
-    if promptType == "Ammo" or promptType == "Medkit" then
-        -- Auto Pickup filters apply when its toggle is enabled. If it is off,
-        -- Custom Proximity Settings can still auto-hold these prompts like any
-        -- other non-bloodbag prompt.
-        if enabled.AutoPickup and not canAutoPickupPrompt(prompt) then return end
-        if not enabled.AutoPickup and not enabled.InstantPrompt then return end
-    elseif not enabled.InstantPrompt then
-        return
+    local isPickupPrompt = promptType == "Ammo" or promptType == "Medkit"
+    local isAutoPromptTarget = isVaultOrStandItemPrompt(prompt)
+    local shouldAutoHold = false
+
+    if isPickupPrompt and enabled.AutoPickup and canAutoPickupPrompt(prompt) then
+        shouldAutoHold = true
     end
+    if enabled.AutoPrompt and isAutoPromptTarget then
+        shouldAutoHold = true
+    end
+    if not shouldAutoHold then return end
     if autoPickupActivePrompts[prompt] then return end
 
     local attemptToken = {}
@@ -3847,7 +3873,7 @@ autoPickupVisiblePrompts = setmetatable({}, {__mode = "k"})
 
 autoPickupPromptShownConnection = ProximityPromptService.PromptShown:Connect(function(prompt)
     autoPickupVisiblePrompts[prompt] = true
-    if enabled.AutoPickup or enabled.InstantPrompt then
+    if enabled.AutoPickup or enabled.AutoPrompt then
         startAutoPickupPrompt(prompt)
     end
 end)
@@ -3861,9 +3887,8 @@ autoPickupPromptTriggeredConnection = ProximityPromptService.PromptTriggered:Con
     stopAutoPickupPrompt(prompt)
 end)
 
--- Re-check prompts that are still visibly available. This lets ammo pickup
--- resume after reserve ammo drops below MAX without requiring the player to
--- leave and re-enter prompt range.
+-- Re-check prompts that remain visible. This lets Auto Pickup resume when
+-- ammo/health conditions change, and Auto Prompt handle visible vault/stand items.
 task.spawn(function()
     while gui and gui.Parent do
         task.wait(0.2)
@@ -3871,14 +3896,20 @@ task.spawn(function()
             if not prompt or not prompt.Parent or not prompt:IsDescendantOf(Workspace) then
                 autoPickupVisiblePrompts[prompt] = nil
                 stopAutoPickupPrompt(prompt)
-            elseif (enabled.AutoPickup or enabled.InstantPrompt) and prompt.Enabled then
+            elseif (enabled.AutoPickup or enabled.AutoPrompt) and prompt.Enabled then
                 local promptType = getAutoPickupPromptType(prompt)
+                local isPickupPrompt = promptType == "Ammo" or promptType == "Medkit"
+                local autoPickupAllowed = enabled.AutoPickup and isPickupPrompt and canAutoPickupPrompt(prompt)
+                local autoPromptAllowed = enabled.AutoPrompt and isVaultOrStandItemPrompt(prompt)
+
                 if isBloodBagPrompt(prompt) then
                     stopAutoPickupPrompt(prompt)
-                elseif (enabled.AutoPickup and (promptType == "Ammo" or promptType == "Medkit") and not canAutoPickupPrompt(prompt)) then
+                elseif isPickupPrompt and enabled.AutoPickup and not autoPickupAllowed and not autoPromptAllowed then
                     stopAutoPickupPrompt(prompt)
-                elseif enabled.InstantPrompt or enabled.AutoPickup then
+                elseif autoPickupAllowed or autoPromptAllowed then
                     startAutoPickupPrompt(prompt)
+                else
+                    stopAutoPickupPrompt(prompt)
                 end
             else
                 stopAutoPickupPrompt(prompt)
