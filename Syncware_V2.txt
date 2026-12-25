@@ -2156,7 +2156,6 @@ function openPanel()
     if isAnimating or panelOpen then return end
     isAnimating = true
     panelOpen = true
-    setGlassBlurPanelActive(true)
 
     floating.Visible = false
     main.Visible = true
@@ -2201,7 +2200,6 @@ function closePanel()
     if isAnimating or not panelOpen then return end
     isAnimating = true
     panelOpen = false
-    setGlassBlurPanelActive(false)
 
     tweenPanelTransparency(true, 0.30)
 
@@ -3492,14 +3490,6 @@ function applyThemeColors()
     if applyGlassSettings then applyGlassSettings() end
 end
 
-glassBlurPanelActive = true
-function setGlassBlurPanelActive(active)
-    glassBlurPanelActive = active == true
-    if glassBlurEffect then
-        glassBlurEffect.Enabled = glassBlurPanelActive and glassBlur > 0
-    end
-end
-
 function applyGlassSettings()
     panel.BackgroundColor3 = mixColor(Color3.fromRGB(17, 15, 24), primaryThemeColor or SPX_ACCENT, 0.16)
     sidebar.BackgroundColor3 = mixColor(Color3.fromRGB(23, 19, 32), secondaryThemeColor or SPX_ACCENT, 0.12)
@@ -3560,8 +3550,16 @@ function applyGlassSettings()
         end
     end
     if glassBlurEffect then
-        glassBlurEffect.Size = glassBlur
-        glassBlurEffect.Enabled = glassBlurPanelActive and glassBlur > 0
+        if panel and panel.Visible and glassBlur > 0 then
+            glassBlurEffect.Enabled = true
+            -- Keep the live setting in sync while the panel is open.
+            if not glassBlurTween or glassBlurTween.PlaybackState ~= Enum.PlaybackState.Playing then
+                glassBlurEffect.Size = glassBlur
+            end
+        elseif not panel or not panel.Visible then
+            glassBlurEffect.Size = 0
+            glassBlurEffect.Enabled = false
+        end
     end
 end
 
@@ -3717,7 +3715,47 @@ else
     glassBlurOriginal = {Size = glassBlurEffect.Size, Enabled = glassBlurEffect.Enabled}
 end
 glassBlurEffect.Size = glassBlur
-glassBlurEffect.Enabled = glassBlurPanelActive and glassBlur > 0
+glassBlurEffect.Enabled = glassBlur > 0
+glassBlurTween = nil
+function tweenPanelBlur(shouldShow, duration, easingStyle, easingDirection)
+    if not glassBlurEffect or not glassBlurEffect.Parent then return end
+    if glassBlurTween then
+        pcall(function() glassBlurTween:Cancel() end)
+        glassBlurTween = nil
+    end
+
+    if shouldShow and glassBlur > 0 then
+        glassBlurEffect.Enabled = true
+        glassBlurEffect.Size = 0
+        glassBlurTween = TweenService:Create(
+            glassBlurEffect,
+            TweenInfo.new(duration, easingStyle or Enum.EasingStyle.Quint,
+                easingDirection or Enum.EasingDirection.Out),
+            {Size = glassBlur}
+        )
+        glassBlurTween:Play()
+    else
+        if not glassBlurEffect.Enabled then
+            glassBlurEffect.Size = 0
+            return
+        end
+        glassBlurTween = TweenService:Create(
+            glassBlurEffect,
+            TweenInfo.new(duration, easingStyle or Enum.EasingStyle.Quint,
+                easingDirection or Enum.EasingDirection.In),
+            {Size = 0}
+        )
+        local closingTween = glassBlurTween
+        closingTween.Completed:Connect(function()
+            if glassBlurTween == closingTween and (not panelIsOpen or not panel or not panel.Visible) then
+                glassBlurEffect.Size = 0
+                glassBlurEffect.Enabled = false
+                glassBlurTween = nil
+            end
+        end)
+        closingTween:Play()
+    end
+end
 setGlassTransparency = addValueSlider("Settings", "Glass Transparency", 0.05, 0.75, 0.01, glassTransparency, function(v)
     glassTransparency = v; applyGlassSettings(); saveSettings()
 end)
@@ -5197,12 +5235,11 @@ do
 end
 
 panelScale = Instance.new("UIScale")
+panelScale.Name = "PanelScale"
 panelScale.Scale = 1
 panelScale.Parent = panel
-responsiveScale = Instance.new("UIScale")
-responsiveScale.Name = "ResponsiveScale"
-responsiveScale.Scale = 1
-responsiveScale.Parent = panel
+responsiveScale = nil -- The selected UI size and panel animation share panelScale.
+responsiveTargetScale = 1
 panelHomeSize = panel.Size
 panelHomePosition = panel.Position
 
@@ -5241,9 +5278,15 @@ do
 
         local deviceScaleCap = phoneLikeViewport and 0.68 or 1
         local selectedScale = uiSizeMode == "Auto"
-            and deviceScaleCap
+            and 1
             or (uiSizeModeMultipliers and uiSizeModeMultipliers[uiSizeMode] or 0.80)
-        responsiveScale.Scale = math.clamp(math.min(fitScale, selectedScale), 0.30, 1)
+        -- Fit the panel to the viewport first, then apply the user's chosen
+        -- size. This keeps Small/Medium/Large distinct even on phones.
+        local deviceFitScale = math.min(fitScale, deviceScaleCap)
+        responsiveTargetScale = math.clamp(deviceFitScale * selectedScale, 0.30, 1)
+        if not panelAnimating then
+            panelScale.Scale = responsiveTargetScale
+        end
 
         -- Keep the panel centered after orientation or viewport changes.
         -- With a centered AnchorPoint, the scaled panel remains centered at
@@ -5285,6 +5328,7 @@ end
 panelAnimating = false
 panelIsOpen = true
 panelTransparency = {}
+if responsiveTargetScale then panelScale.Scale = responsiveTargetScale end
 function rememberPanelTransparency(object)
     local values = {}
     if object:IsA("GuiObject") then values.BackgroundTransparency = object.BackgroundTransparency end
@@ -5315,17 +5359,17 @@ function hidePanel()
     if panelAnimating or not panelIsOpen then return end
     panelAnimating = true
     panelIsOpen = false
-    setGlassBlurPanelActive(false)
     fadePanel(true, 0.34)
+    tweenPanelBlur(false, 0.38, Enum.EasingStyle.Quint, Enum.EasingDirection.In)
     local scaleTween = TweenService:Create(panelScale,
-        TweenInfo.new(0.38, Enum.EasingStyle.Quint, Enum.EasingDirection.In), {Scale = 0.86})
+        TweenInfo.new(0.38, Enum.EasingStyle.Quint, Enum.EasingDirection.In), {Scale = responsiveTargetScale * 0.86})
     local positionTween = TweenService:Create(panel,
         TweenInfo.new(0.38, Enum.EasingStyle.Quint, Enum.EasingDirection.In),
         {Position = panelHomePosition + UDim2.fromOffset(0, 20)})
     scaleTween:Play(); positionTween:Play(); positionTween.Completed:Wait()
     panel.Visible = false
     panel.Position = panelHomePosition
-    panelScale.Scale = 1
+    panelScale.Scale = responsiveTargetScale
     floatingReopen.Visible = true
     floatingReopen.BackgroundTransparency = 0.18
     floatingReopen.TextTransparency = 0
@@ -5335,14 +5379,14 @@ function showPanel()
     if panelAnimating or panelIsOpen then return end
     panelAnimating = true
     panelIsOpen = true
-    setGlassBlurPanelActive(true)
     floatingReopen.Visible = true
     panel.Visible = true
     panel.Position = panelHomePosition + UDim2.fromOffset(0, 18)
-    panelScale.Scale = 0.86
+    panelScale.Scale = responsiveTargetScale * 0.86
+    tweenPanelBlur(true, 0.46, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
     fadePanel(false, 0.42)
     local scaleTween = TweenService:Create(panelScale,
-        TweenInfo.new(0.48, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {Scale = 1})
+        TweenInfo.new(0.48, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {Scale = responsiveTargetScale})
     local positionTween = TweenService:Create(panel,
         TweenInfo.new(0.46, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {Position = panelHomePosition})
     scaleTween:Play(); positionTween:Play(); positionTween.Completed:Wait()
