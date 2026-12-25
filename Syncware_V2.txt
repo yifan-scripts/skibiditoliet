@@ -3723,6 +3723,35 @@ function getLocalHumanoidHealthPercent()
     return (humanoid.Health / humanoid.MaxHealth) * 100
 end
 
+function getEquippedReserveAmmoState()
+    local character = LocalPlayer.Character
+    local tool = character and character:FindFirstChildOfClass("Tool")
+    if not tool then return nil end
+
+    local replicatedStorage = game:GetService("ReplicatedStorage")
+    local ammoConfigModule = replicatedStorage:FindFirstChild("AmmoConfig")
+    if not ammoConfigModule or not ammoConfigModule:IsA("ModuleScript") then return nil end
+
+    local ok, ammoConfig = pcall(require, ammoConfigModule)
+    if not ok or type(ammoConfig) ~= "table" then return nil end
+
+    local usesReserve = false
+    local usesOk = pcall(function()
+        usesReserve = ammoConfig.usesReserve(tool) == true
+    end)
+    if not usesOk or not usesReserve then return nil end
+
+    local currentReserve
+    local readOk = pcall(function()
+        currentReserve = ammoConfig.get(tool)
+    end)
+    local maximum = tonumber(ammoConfig.MAX)
+    currentReserve = tonumber(currentReserve)
+    if not readOk or not currentReserve or not maximum or maximum <= 0 then return nil end
+
+    return currentReserve, maximum
+end
+
 function canAutoPickupPrompt(prompt)
     local promptType = getAutoPickupPromptType(prompt)
     if promptType == "Medkit" then
@@ -3730,9 +3759,11 @@ function canAutoPickupPrompt(prompt)
         -- If health cannot be read, fail closed rather than collecting blindly.
         return healthPercent ~= nil and healthPercent <= autoPickupMedkitHealthThreshold
     elseif promptType == "Ammo" then
-        -- Ammo reserve gating is intentionally not guessed here: the supplied
-        -- script does not identify the game's authoritative reserve-ammo value.
-        return true
+        -- AmmoConfig identifies the equipped firearm's reserve through its
+        -- Bullets attribute and exposes the authoritative reserve maximum.
+        local currentReserve, maximum = getEquippedReserveAmmoState()
+        -- If no supported firearm or readable reserve is available, fail closed.
+        return currentReserve ~= nil and maximum ~= nil and currentReserve < maximum
     end
     return false
 end
@@ -3764,14 +3795,41 @@ function startAutoPickupPrompt(prompt)
     end)
 end
 
+autoPickupVisiblePrompts = setmetatable({}, {__mode = "k"})
+
 autoPickupPromptShownConnection = ProximityPromptService.PromptShown:Connect(function(prompt)
+    autoPickupVisiblePrompts[prompt] = true
     if enabled.AutoPickup then
         startAutoPickupPrompt(prompt)
     end
 end)
 
 autoPickupPromptHiddenConnection = ProximityPromptService.PromptHidden:Connect(function(prompt)
+    autoPickupVisiblePrompts[prompt] = nil
     stopAutoPickupPrompt(prompt)
+end)
+
+-- Re-check prompts that are still visibly available. This lets ammo pickup
+-- resume after reserve ammo drops below MAX without requiring the player to
+-- leave and re-enter prompt range.
+task.spawn(function()
+    while gui and gui.Parent do
+        task.wait(0.2)
+        for prompt in pairs(autoPickupVisiblePrompts) do
+            if not prompt or not prompt.Parent or not prompt:IsDescendantOf(Workspace) then
+                autoPickupVisiblePrompts[prompt] = nil
+                stopAutoPickupPrompt(prompt)
+            elseif enabled.AutoPickup and prompt.Enabled then
+                if canAutoPickupPrompt(prompt) then
+                    startAutoPickupPrompt(prompt)
+                else
+                    stopAutoPickupPrompt(prompt)
+                end
+            else
+                stopAutoPickupPrompt(prompt)
+            end
+        end
+    end
 end)
 
 -- Client-local lighting controls. Settings are re-applied after game phase changes.
