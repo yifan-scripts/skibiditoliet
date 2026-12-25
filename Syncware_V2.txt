@@ -3515,7 +3515,7 @@ addSection("Settings", "Theme Settings", "Customize the primary and secondary co
 addSection("Privacy", "Privacy Controls", "These options affect names displayed on your local match board.")
 addToggle("Privacy", "StreamMode", "Streamer Mode", "Randomizes every player's board name with a unique alias.")
 addToggle("Privacy", "HideUsername", "Hide Username", "Randomizes only your own board name; everyone else stays unchanged.")
-addSection("Settings", "General Settings", "Settings save automatically when supported; manual saving is also available.")
+addSection("Settings", "General Settings", "Your settings save automatically when supported.")
 
 
 function addValueSlider(pageName, labelText, minimum, maximum, step, initialValue, callback, accentRole)
@@ -4014,6 +4014,29 @@ addInfoCard("FEATURES", "Independent controls", "Player, pickup, stand, vault an
 addInfoCard("DETECTION RULES", "2 / 3 collection threshold", "Provisional at 2 collections; confirmed at 3.", Color3.fromRGB(210, 165, 105))
 addInfoCard("INTERFACE", "Glass UI enabled", "Customize theme colors, scale and display preferences in Settings.", Color3.fromRGB(155, 145, 205))
 
+-- Persistent high-contrast text styling for the two dark-background pages.
+-- This is reapplied after theme changes and after the skin catalog is built,
+-- so dynamic selection refreshes cannot restore low-contrast muted text.
+function applyPageTextContrast()
+    local bright = Color3.fromRGB(255, 255, 255)
+    local soft = Color3.fromRGB(232, 226, 242)
+    for _, pageName in ipairs({"Settings", "Skin Changer"}) do
+        local page = pages[pageName]
+        if page then
+            for _, descendant in ipairs(page:GetDescendants()) do
+                if descendant:IsA("TextLabel") or descendant:IsA("TextButton") then
+                    descendant.TextColor3 = bright
+                    descendant.TextTransparency = 0
+                    if descendant:IsA("TextButton") then
+                        descendant.TextStrokeColor3 = Color3.fromRGB(16, 12, 24)
+                        descendant.TextStrokeTransparency = 0.78
+                    end
+                end
+            end
+        end
+    end
+end
+
 -- Theme Settings: independent primary and secondary HSV color editors.
 function applyThemeColors()
     primaryThemeColor = Color3.fromHSV(primaryHue, primarySaturation, primaryColorBrightness)
@@ -4045,6 +4068,7 @@ function applyThemeColors()
     if primaryPreview then primaryPreview.BackgroundColor3 = primaryThemeColor end
     if secondaryPreview then secondaryPreview.BackgroundColor3 = secondaryThemeColor end
     if applyGlassSettings then applyGlassSettings() end
+    if applyPageTextContrast then applyPageTextContrast() end
 end
 
 function applyGlassSettings()
@@ -4940,7 +4964,7 @@ function updateSkinButtonStates()
             button.BackgroundColor3 = selected
                 and mixColor(SPX_CARD, SPX_ACCENT, 0.32)
                 or mixColor(SPX_CARD, SPX_ACCENT, 0.08)
-            button.TextColor3 = selected and SPX_TEXT or SPX_MUTED
+            button.TextColor3 = Color3.fromRGB(255, 255, 255)
         end
     end
 end
@@ -5120,7 +5144,7 @@ do
                 button.BackgroundColor3 = selected
                     and mixColor(SPX_CARD, SPX_ACCENT, 0.32)
                     or mixColor(SPX_CARD, SPX_ACCENT, 0.08)
-                button.TextColor3 = selected and SPX_TEXT or SPX_MUTED
+                button.TextColor3 = Color3.fromRGB(255, 255, 255)
             end
         end
     end
@@ -5238,17 +5262,8 @@ do
     end
 end
 
--- Skin Changer contrast pass: keep every catalog label, status and option clearly readable.
-for _, descendant in ipairs(pages["Skin Changer"]:GetDescendants()) do
-    if descendant:IsA("TextLabel") or descendant:IsA("TextButton") then
-        descendant.TextColor3 = Color3.fromRGB(255, 255, 255)
-        descendant.TextTransparency = 0
-        if descendant:IsA("TextButton") then
-            descendant.TextStrokeColor3 = Color3.fromRGB(16, 12, 24)
-            descendant.TextStrokeTransparency = 0.78
-        end
-    end
-end
+-- Apply the shared contrast pass after both pages and all dynamic skin controls exist.
+applyPageTextContrast()
 
 skinToolApplyConnections = setmetatable({}, {__mode = "k"})
 
