@@ -2156,6 +2156,7 @@ function openPanel()
     if isAnimating or panelOpen then return end
     isAnimating = true
     panelOpen = true
+    setGlassBlurPanelActive(true)
 
     floating.Visible = false
     main.Visible = true
@@ -2200,6 +2201,7 @@ function closePanel()
     if isAnimating or not panelOpen then return end
     isAnimating = true
     panelOpen = false
+    setGlassBlurPanelActive(false)
 
     tweenPanelTransparency(true, 0.30)
 
@@ -2407,9 +2409,13 @@ primaryColorBrightness = type(settingStore and settingStore.PrimaryBrightness) =
 secondaryHue = type(settingStore and settingStore.SecondaryHue) == "number" and math.clamp(settingStore.SecondaryHue, 0, 1) or 0.50
 secondarySaturation = type(settingStore and settingStore.SecondarySaturation) == "number" and math.clamp(settingStore.SecondarySaturation, 0, 1) or 0.58
 secondaryColorBrightness = type(settingStore and settingStore.SecondaryBrightness) == "number" and math.clamp(settingStore.SecondaryBrightness, 0, 1) or 0.82
-glassTransparency = type(settingStore and settingStore.GlassTransparency) == "number" and math.clamp(settingStore.GlassTransparency, 0.05, 0.75) or 0.22
-glassBlur = type(settingStore and settingStore.GlassBlur) == "number" and math.clamp(settingStore.GlassBlur, 0, 24) or 0
-glassBorderOpacity = type(settingStore and settingStore.GlassBorderOpacity) == "number" and math.clamp(settingStore.GlassBorderOpacity, 0, 1) or 0.25
+glassTransparency = type(settingStore and settingStore.GlassTransparency) == "number" and math.clamp(settingStore.GlassTransparency, 0.05, 0.75) or 0.28
+glassBlur = type(settingStore and settingStore.GlassBlur) == "number" and math.clamp(settingStore.GlassBlur, 0, 24) or 12
+glassBorderOpacity = type(settingStore and settingStore.GlassBorderOpacity) == "number" and math.clamp(settingStore.GlassBorderOpacity, 0, 1) or 0.42
+uiSizeMode = type(settingStore and settingStore.UISize) == "string" and settingStore.UISize or "Auto"
+if uiSizeMode ~= "Small" and uiSizeMode ~= "Medium" and uiSizeMode ~= "Large" and uiSizeMode ~= "Auto" then
+    uiSizeMode = "Auto"
+end
 
 -- Proximity prompt preferences (persisted independently from the toggle).
 proximityHoldDuration = type(settingStore and settingStore.ProximityHoldDuration) == "number"
@@ -2587,6 +2593,7 @@ function saveSettings()
     settingStore.GlassTransparency = glassTransparency
     settingStore.GlassBlur = glassBlur
     settingStore.GlassBorderOpacity = glassBorderOpacity
+    settingStore.UISize = uiSizeMode or "Auto"
     settingStore.ProximityHoldDuration = proximityHoldDuration
     settingStore.ProximityMaxDistance = proximityMaxDistance
     settingStore.AutoPickupMedkitHealthThreshold = autoPickupMedkitHealthThreshold
@@ -3485,6 +3492,14 @@ function applyThemeColors()
     if applyGlassSettings then applyGlassSettings() end
 end
 
+glassBlurPanelActive = true
+function setGlassBlurPanelActive(active)
+    glassBlurPanelActive = active == true
+    if glassBlurEffect then
+        glassBlurEffect.Enabled = glassBlurPanelActive and glassBlur > 0
+    end
+end
+
 function applyGlassSettings()
     panel.BackgroundColor3 = mixColor(Color3.fromRGB(17, 15, 24), primaryThemeColor or SPX_ACCENT, 0.16)
     sidebar.BackgroundColor3 = mixColor(Color3.fromRGB(23, 19, 32), secondaryThemeColor or SPX_ACCENT, 0.12)
@@ -3499,19 +3514,159 @@ function applyGlassSettings()
     end
     sidebar.BackgroundTransparency = math.clamp(glassTransparency + 0.05, 0, 0.9)
     topBar.BackgroundTransparency = math.clamp(glassTransparency + 0.03, 0, 0.9)
-    panelOutline.Transparency = 1 - glassBorderOpacity
+    panelOutline.Transparency = math.clamp(1 - glassBorderOpacity, 0.28, 0.92)
+    panelOutline.Thickness = 1.15
     floatingStroke.Transparency = 1 - glassBorderOpacity
+
+    local function styleGlassSurface(surface, strokeName, tintAmount)
+        if not surface or not surface.Parent then return end
+        local edge = surface:FindFirstChild(strokeName)
+        if not edge then
+            edge = Instance.new("UIStroke")
+            edge.Name = strokeName
+            edge.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+            edge.Parent = surface
+        end
+        edge.Color = mixColor(Color3.fromRGB(205, 190, 245), primaryThemeColor or SPX_ACCENT, 0.28)
+        edge.Thickness = 0.8
+        edge.Transparency = math.clamp(1 - glassBorderOpacity * 0.72, 0.48, 0.92)
+
+        local gradient = surface:FindFirstChild("GlassSurfaceGradient")
+        if not gradient then
+            gradient = Instance.new("UIGradient")
+            gradient.Name = "GlassSurfaceGradient"
+            gradient.Rotation = 90
+            gradient.Parent = surface
+        end
+        local upper = mixColor(surface.BackgroundColor3, primaryThemeColor or SPX_ACCENT, tintAmount or 0.10)
+        local lower = mixColor(surface.BackgroundColor3, Color3.fromRGB(8, 7, 14), 0.20)
+        gradient.Color = ColorSequence.new({
+            ColorSequenceKeypoint.new(0, upper),
+            ColorSequenceKeypoint.new(1, lower)
+        })
+        gradient.Transparency = NumberSequence.new({
+            NumberSequenceKeypoint.new(0, 0.10),
+            NumberSequenceKeypoint.new(1, 0.34)
+        })
+    end
+
+    styleGlassSurface(sidebar, "GlassEdge", 0.12)
+    styleGlassSurface(topBar, "GlassEdge", 0.10)
     for _, card in ipairs(glassCardFrames) do
         if card and card.Parent then
-            card.BackgroundColor3 = mixColor(SPX_CARD, primaryThemeColor or SPX_ACCENT, 0.08)
+            card.BackgroundColor3 = mixColor(SPX_CARD, primaryThemeColor or SPX_ACCENT, 0.10)
             card.BackgroundTransparency = math.clamp(glassTransparency + 0.08, 0, 0.95)
+            styleGlassSurface(card, "GlassEdge", 0.08)
         end
     end
     if glassBlurEffect then
         glassBlurEffect.Size = glassBlur
-        glassBlurEffect.Enabled = glassBlur > 0
+        glassBlurEffect.Enabled = glassBlurPanelActive and glassBlur > 0
     end
 end
+
+
+addSection("Settings", "UI Size", "Choose a comfortable interface size. Your selection is saved automatically.")
+local uiSizeCard = Instance.new("Frame")
+uiSizeCard.Name = "UISizeDropdownCard"
+uiSizeCard.Size = UDim2.new(1, -4, 0, 48)
+uiSizeCard.BackgroundColor3 = SPX_CARD
+uiSizeCard.BackgroundTransparency = glassTransparency
+uiSizeCard.BorderSizePixel = 0
+uiSizeCard.Parent = pages.Settings
+table.insert(glassCardFrames, uiSizeCard)
+Instance.new("UICorner", uiSizeCard).CornerRadius = UDim.new(0, 10)
+local uiSizeLabel = Instance.new("TextLabel")
+uiSizeLabel.BackgroundTransparency = 1
+uiSizeLabel.Position = UDim2.fromOffset(12, 0)
+uiSizeLabel.Size = UDim2.new(0.48, -12, 1, 0)
+uiSizeLabel.Font = Enum.Font.GothamMedium
+uiSizeLabel.Text = "Interface size"
+uiSizeLabel.TextColor3 = SPX_TEXT
+uiSizeLabel.TextSize = 11
+uiSizeLabel.TextXAlignment = Enum.TextXAlignment.Left
+uiSizeLabel.Parent = uiSizeCard
+local uiSizeDropdown = Instance.new("TextButton")
+uiSizeDropdown.Name = "UISizeDropdown"
+uiSizeDropdown.AnchorPoint = Vector2.new(1, 0.5)
+uiSizeDropdown.Position = UDim2.new(1, -10, 0.5, 0)
+uiSizeDropdown.Size = UDim2.fromOffset(132, 31)
+uiSizeDropdown.BackgroundColor3 = mixColor(SPX_CARD, SPX_ACCENT, 0.18)
+uiSizeDropdown.BackgroundTransparency = 0.12
+uiSizeDropdown.BorderSizePixel = 0
+uiSizeDropdown.Font = Enum.Font.GothamMedium
+uiSizeDropdown.TextColor3 = SPX_TEXT
+uiSizeDropdown.TextSize = 10
+uiSizeDropdown.AutoButtonColor = false
+uiSizeDropdown.Parent = uiSizeCard
+Instance.new("UICorner", uiSizeDropdown).CornerRadius = UDim.new(0, 8)
+local uiSizeDropdownStroke = Instance.new("UIStroke")
+uiSizeDropdownStroke.Color = SPX_ACCENT
+uiSizeDropdownStroke.Transparency = 0.52
+uiSizeDropdownStroke.Thickness = 0.8
+uiSizeDropdownStroke.Parent = uiSizeDropdown
+local uiSizeOptions = Instance.new("Frame")
+uiSizeOptions.Name = "UISizeOptions"
+uiSizeOptions.Size = UDim2.new(1, -4, 0, 132)
+uiSizeOptions.BackgroundColor3 = SPX_PANEL
+uiSizeOptions.BackgroundTransparency = math.clamp(glassTransparency + 0.02, 0.05, 0.9)
+uiSizeOptions.BorderSizePixel = 0
+uiSizeOptions.Visible = false
+uiSizeOptions.Parent = pages.Settings
+Instance.new("UICorner", uiSizeOptions).CornerRadius = UDim.new(0, 10)
+local uiSizeOptionsStroke = Instance.new("UIStroke")
+uiSizeOptionsStroke.Color = SPX_ACCENT
+uiSizeOptionsStroke.Transparency = 0.62
+uiSizeOptionsStroke.Thickness = 0.8
+uiSizeOptionsStroke.Parent = uiSizeOptions
+local uiSizeOptionsPadding = Instance.new("UIPadding")
+uiSizeOptionsPadding.PaddingTop = UDim.new(0, 6)
+uiSizeOptionsPadding.PaddingBottom = UDim.new(0, 6)
+uiSizeOptionsPadding.PaddingLeft = UDim.new(0, 7)
+uiSizeOptionsPadding.PaddingRight = UDim.new(0, 7)
+uiSizeOptionsPadding.Parent = uiSizeOptions
+local uiSizeOptionsLayout = Instance.new("UIListLayout")
+uiSizeOptionsLayout.Padding = UDim.new(0, 3)
+uiSizeOptionsLayout.SortOrder = Enum.SortOrder.LayoutOrder
+uiSizeOptionsLayout.Parent = uiSizeOptions
+local uiSizeChoices = {"Small", "Medium", "Large", "Auto"}
+local uiSizeButtons = {}
+local uiSizeModeMultipliers = {Small = 0.62, Medium = 0.80, Large = 1.00}
+local function refreshUISizeDropdown()
+    uiSizeDropdown.Text = uiSizeMode .. "  ▾"
+    for name, optionButton in pairs(uiSizeButtons) do
+        optionButton.BackgroundColor3 = name == uiSizeMode
+            and mixColor(SPX_ACCENT, Color3.fromRGB(255, 255, 255), 0.12)
+            or mixColor(SPX_PANEL, SPX_ACCENT, 0.08)
+    end
+end
+for index, choice in ipairs(uiSizeChoices) do
+    local optionButton = Instance.new("TextButton")
+    optionButton.Name = "UISize_" .. choice
+    optionButton.Size = UDim2.new(1, 0, 0, 27)
+    optionButton.BackgroundColor3 = mixColor(SPX_PANEL, SPX_ACCENT, 0.08)
+    optionButton.BackgroundTransparency = 0.10
+    optionButton.BorderSizePixel = 0
+    optionButton.Font = Enum.Font.GothamMedium
+    optionButton.Text = choice == "Auto" and "Auto — fit screen" or choice
+    optionButton.TextColor3 = SPX_TEXT
+    optionButton.TextSize = 10
+    optionButton.LayoutOrder = index
+    optionButton.Parent = uiSizeOptions
+    Instance.new("UICorner", optionButton).CornerRadius = UDim.new(0, 7)
+    uiSizeButtons[choice] = optionButton
+    optionButton.Activated:Connect(function()
+        uiSizeMode = choice
+        uiSizeOptions.Visible = false
+        refreshUISizeDropdown()
+        if updateResponsiveScaleNow then updateResponsiveScaleNow() end
+        saveSettings()
+    end)
+end
+uiSizeDropdown.Activated:Connect(function()
+    uiSizeOptions.Visible = not uiSizeOptions.Visible
+end)
+refreshUISizeDropdown()
 
 addSection("Settings", "Primary Colors", "Main accents, active states and primary slider fills.")
 primaryPreview = Instance.new("Frame")
@@ -3562,7 +3717,7 @@ else
     glassBlurOriginal = {Size = glassBlurEffect.Size, Enabled = glassBlurEffect.Enabled}
 end
 glassBlurEffect.Size = glassBlur
-glassBlurEffect.Enabled = glassBlur > 0
+glassBlurEffect.Enabled = glassBlurPanelActive and glassBlur > 0
 setGlassTransparency = addValueSlider("Settings", "Glass Transparency", 0.05, 0.75, 0.01, glassTransparency, function(v)
     glassTransparency = v; applyGlassSettings(); saveSettings()
 end)
@@ -4661,7 +4816,11 @@ addActionButton("Settings", "Reset settings", function()
     noFogEnabled = false
     primaryHue, primarySaturation, primaryColorBrightness = 0.73, 0.58, 0.96
     secondaryHue, secondarySaturation, secondaryColorBrightness = 0.50, 0.58, 0.82
-    glassTransparency, glassBlur, glassBorderOpacity = 0.22, 0, 0.25
+    glassTransparency, glassBlur, glassBorderOpacity = 0.28, 12, 0.42
+    uiSizeMode = "Auto"
+    if refreshUISizeDropdown then refreshUISizeDropdown() end
+    if uiSizeOptions then uiSizeOptions.Visible = false end
+    if updateResponsiveScaleNow then updateResponsiveScaleNow() end
     if setPrimaryHue then setPrimaryHue(primaryHue) end
     if setPrimarySaturation then setPrimarySaturation(primarySaturation) end
     if setPrimaryBrightness then setPrimaryBrightness(primaryColorBrightness) end
@@ -5050,6 +5209,7 @@ panelHomePosition = panel.Position
 -- Responsive layout: preserve the desktop/tablet design at full size, then
 -- scale the complete panel down proportionally when the available viewport is
 -- smaller (especially on phones). Re-evaluate when the device rotates/resizes.
+updateResponsiveScaleNow = nil
 do
     local responsiveCamera = workspace.CurrentCamera
     local viewportConnection
@@ -5079,8 +5239,11 @@ do
             and shortestSide <= 1000
             and (aspectRatio >= 1.75 or aspectRatio <= 0.62)
 
-        local deviceScaleCap = phoneLikeViewport and 0.72 or 1
-        responsiveScale.Scale = math.clamp(math.min(fitScale, deviceScaleCap), 0.30, 1)
+        local deviceScaleCap = phoneLikeViewport and 0.68 or 1
+        local selectedScale = uiSizeMode == "Auto"
+            and deviceScaleCap
+            or (uiSizeModeMultipliers and uiSizeModeMultipliers[uiSizeMode] or 0.80)
+        responsiveScale.Scale = math.clamp(math.min(fitScale, selectedScale), 0.30, 1)
 
         -- Keep the panel centered after orientation or viewport changes.
         -- With a centered AnchorPoint, the scaled panel remains centered at
@@ -5100,6 +5263,8 @@ do
             floatingScaleObject.Scale = math.clamp(math.min(viewport.X / 520, viewport.Y / 420, 1), 0.72, 1)
         end
     end
+
+    updateResponsiveScaleNow = updateResponsiveScale
 
     local function bindResponsiveCamera(camera)
         if viewportConnection then
@@ -5150,6 +5315,7 @@ function hidePanel()
     if panelAnimating or not panelIsOpen then return end
     panelAnimating = true
     panelIsOpen = false
+    setGlassBlurPanelActive(false)
     fadePanel(true, 0.34)
     local scaleTween = TweenService:Create(panelScale,
         TweenInfo.new(0.38, Enum.EasingStyle.Quint, Enum.EasingDirection.In), {Scale = 0.86})
@@ -5169,6 +5335,7 @@ function showPanel()
     if panelAnimating or panelIsOpen then return end
     panelAnimating = true
     panelIsOpen = true
+    setGlassBlurPanelActive(true)
     floatingReopen.Visible = true
     panel.Visible = true
     panel.Position = panelHomePosition + UDim2.fromOffset(0, 18)
