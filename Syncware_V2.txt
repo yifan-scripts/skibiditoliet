@@ -3121,18 +3121,18 @@ local function drawTabIcon(parent, kind)
             {15, 3}, {13, 6}, {9, 6}, {7, 3}}, 1.7)
         iconPath(parent, {{9, 3}, {10, 6}, {12, 6}, {13, 3}}, 1.4)
     elseif kind == "gun-skins" then
-        -- Bold side-on pistol silhouette: long slide, clear muzzle, and angled grip.
-        iconLine(parent, 11, 8, 12, 4, 0)
-        iconLine(parent, 19, 8, 5, 3, 0)
-        iconLine(parent, 5, 9, 3, 4, 0)
-        iconSegment(parent, 9, 10, 8, 18, 5)
-        iconSegment(parent, 12, 11, 12, 14, 1.8)
+        -- Simple target / crosshair symbol for the gun-skin category.
+        iconCircle(parent, 5, 5, 14, 14, 1.8)
+        iconCircle(parent, 9, 9, 6, 6, 1.6)
+        iconSegment(parent, 12, 1.5, 12, 4, 1.8)
+        iconSegment(parent, 12, 20, 12, 22.5, 1.8)
+        iconSegment(parent, 1.5, 12, 4, 12, 1.8)
+        iconSegment(parent, 20, 12, 22.5, 12, 1.8)
     elseif kind == "knife-skins" then
-        -- Upright dagger silhouette with a broad pointed blade and distinct handle.
-        iconPath(parent, {{12, 2}, {17, 11}, {12, 14}, {7, 11}, {12, 2}}, 2.2)
-        iconLine(parent, 12, 11, 5, 2, 0)
-        iconLine(parent, 12, 16, 8, 3, 0)
-        iconLine(parent, 12, 20, 4, 3, 0)
+        -- Minimal diagonal knife silhouette: pointed blade, guard, and handle.
+        iconPath(parent, {{3, 4}, {14, 12}, {11, 15}, {3, 4}}, 2)
+        iconSegment(parent, 11, 15, 15, 11, 2.2)
+        iconSegment(parent, 13, 16, 20, 21, 4)
     elseif kind == "interaction" then
         -- Pointer/click glyph: a recognizable cursor silhouette with click rays.
         iconPath(parent, {{5, 2}, {5, 16}, {9, 12}, {13, 20}, {16, 18}, {12, 10}, {19, 10}, {5, 2}}, 1.8)
