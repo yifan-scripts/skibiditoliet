@@ -133,7 +133,13 @@ for i = 0, 4 do
     loadingText.Text = "Loading" .. string.rep(".", i % 4)
     task.wait(0.6)
 end
-loadingFill.Size = UDim2.fromScale(1, 1)
+local loadingCompleteTween = TweenService:Create(
+    loadingFill,
+    TweenInfo.new(1.25, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+    {Size = UDim2.fromScale(1, 1)}
+)
+loadingCompleteTween:Play()
+loadingCompleteTween.Completed:Wait()
 loadingText.Text = "Loaded Syncware V2 Successfully!"
 loadingText.TextColor3 = Color3.fromRGB(190, 255, 205)
 task.wait(1)
@@ -6492,6 +6498,151 @@ task.spawn(function()
         task.wait(1)
     end
 end)
+
+--==================================================
+-- POST-LOAD INTRO ANIMATION (VISUAL ONLY)
+--==================================================
+do
+    local introGui = Instance.new("ScreenGui")
+    introGui.Name = "SyncwareIntro"
+    introGui.ResetOnSpawn = false
+    introGui.IgnoreGuiInset = true
+    introGui.DisplayOrder = 1000000
+    introGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+    introGui.Parent = PlayerGui
+
+    local shade = Instance.new("Frame")
+    shade.Name = "IntroShade"
+    shade.Size = UDim2.fromScale(1, 1)
+    shade.BackgroundColor3 = Color3.fromRGB(7, 6, 12)
+    shade.BackgroundTransparency = 1
+    shade.BorderSizePixel = 0
+    shade.Active = false
+    shade.Parent = introGui
+
+    local card = Instance.new("Frame")
+    card.Name = "IntroCard"
+    card.AnchorPoint = Vector2.new(0.5, 0.5)
+    card.Position = UDim2.fromScale(0.5, 0.54)
+    card.Size = UDim2.fromOffset(360, 176)
+    card.BackgroundColor3 = Color3.fromRGB(20, 17, 29)
+    card.BackgroundTransparency = 1
+    card.BorderSizePixel = 0
+    card.Parent = introGui
+    Instance.new("UICorner", card).CornerRadius = UDim.new(0, 18)
+
+    local cardStroke = Instance.new("UIStroke")
+    cardStroke.Color = Color3.fromRGB(155, 112, 245)
+    cardStroke.Thickness = 1.35
+    cardStroke.Transparency = 1
+    cardStroke.Parent = card
+
+    local cardGradient = Instance.new("UIGradient")
+    cardGradient.Rotation = 18
+    cardGradient.Color = ColorSequence.new({
+        ColorSequenceKeypoint.new(0, Color3.fromRGB(34, 25, 49)),
+        ColorSequenceKeypoint.new(0.55, Color3.fromRGB(22, 19, 33)),
+        ColorSequenceKeypoint.new(1, Color3.fromRGB(16, 22, 34))
+    })
+    cardGradient.Parent = card
+
+    local overline = Instance.new("TextLabel")
+    overline.BackgroundTransparency = 1
+    overline.Position = UDim2.fromOffset(24, 22)
+    overline.Size = UDim2.new(1, -48, 0, 16)
+    overline.Font = Enum.Font.GothamBold
+    overline.Text = "SYNCWARE  /  V2"
+    overline.TextColor3 = Color3.fromRGB(178, 145, 244)
+    overline.TextSize = 10
+    overline.TextTransparency = 1
+    overline.TextXAlignment = Enum.TextXAlignment.Left
+    overline.Parent = card
+
+    local introTitle = Instance.new("TextLabel")
+    introTitle.BackgroundTransparency = 1
+    introTitle.Position = UDim2.fromOffset(22, 48)
+    introTitle.Size = UDim2.new(1, -44, 0, 40)
+    introTitle.Font = Enum.Font.GothamBold
+    introTitle.Text = "Welcome, " .. tostring(displayName)
+    introTitle.TextColor3 = Color3.fromRGB(248, 245, 255)
+    introTitle.TextSize = 25
+    introTitle.TextTransparency = 1
+    introTitle.TextXAlignment = Enum.TextXAlignment.Left
+    introTitle.Parent = card
+
+    local introSubtitle = Instance.new("TextLabel")
+    introSubtitle.BackgroundTransparency = 1
+    introSubtitle.Position = UDim2.fromOffset(24, 91)
+    introSubtitle.Size = UDim2.new(1, -48, 0, 22)
+    introSubtitle.Font = Enum.Font.Gotham
+    introSubtitle.Text = "Your interface is ready. Make this session yours."
+    introSubtitle.TextColor3 = Color3.fromRGB(185, 176, 202)
+    introSubtitle.TextSize = 11
+    introSubtitle.TextTransparency = 1
+    introSubtitle.TextXAlignment = Enum.TextXAlignment.Left
+    introSubtitle.Parent = card
+
+    local accentTrack = Instance.new("Frame")
+    accentTrack.Position = UDim2.fromOffset(24, 137)
+    accentTrack.Size = UDim2.new(1, -48, 0, 3)
+    accentTrack.BackgroundColor3 = Color3.fromRGB(58, 47, 75)
+    accentTrack.BackgroundTransparency = 1
+    accentTrack.BorderSizePixel = 0
+    accentTrack.Parent = card
+    Instance.new("UICorner", accentTrack).CornerRadius = UDim.new(1, 0)
+
+    local accentFill = Instance.new("Frame")
+    accentFill.Size = UDim2.fromScale(0, 1)
+    accentFill.BackgroundColor3 = Color3.fromRGB(174, 132, 255)
+    accentFill.BorderSizePixel = 0
+    accentFill.Parent = accentTrack
+    Instance.new("UICorner", accentFill).CornerRadius = UDim.new(1, 0)
+
+    local footer = Instance.new("TextLabel")
+    footer.BackgroundTransparency = 1
+    footer.Position = UDim2.fromOffset(24, 148)
+    footer.Size = UDim2.new(1, -48, 0, 14)
+    footer.Font = Enum.Font.GothamMedium
+    footer.Text = "SESSION INITIALIZED"
+    footer.TextColor3 = Color3.fromRGB(139, 130, 157)
+    footer.TextSize = 8
+    footer.TextTransparency = 1
+    footer.TextXAlignment = Enum.TextXAlignment.Left
+    footer.Parent = card
+
+    local fadeIn = TweenInfo.new(0.42, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
+    TweenService:Create(shade, fadeIn, {BackgroundTransparency = 0.38}):Play()
+    TweenService:Create(card, fadeIn, {BackgroundTransparency = 0.12, Position = UDim2.fromScale(0.5, 0.5)}):Play()
+    TweenService:Create(cardStroke, fadeIn, {Transparency = 0.28}):Play()
+    for _, label in ipairs({overline, introTitle, introSubtitle, footer}) do
+        TweenService:Create(label, TweenInfo.new(0.38, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+            TextTransparency = 0
+        }):Play()
+    end
+    TweenService:Create(accentTrack, fadeIn, {BackgroundTransparency = 0}):Play()
+
+    local accentTween = TweenService:Create(
+        accentFill,
+        TweenInfo.new(1.15, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
+        {Size = UDim2.fromScale(1, 1)}
+    )
+    accentTween:Play()
+    task.wait(2.15)
+
+    local fadeOut = TweenInfo.new(0.36, Enum.EasingStyle.Quint, Enum.EasingDirection.In)
+    TweenService:Create(shade, fadeOut, {BackgroundTransparency = 1}):Play()
+    TweenService:Create(card, fadeOut, {
+        BackgroundTransparency = 1,
+        Position = UDim2.fromScale(0.5, 0.47)
+    }):Play()
+    TweenService:Create(cardStroke, fadeOut, {Transparency = 1}):Play()
+    for _, label in ipairs({overline, introTitle, introSubtitle, footer}) do
+        TweenService:Create(label, fadeOut, {TextTransparency = 1}):Play()
+    end
+    TweenService:Create(accentTrack, fadeOut, {BackgroundTransparency = 1}):Play()
+    task.wait(0.4)
+    introGui:Destroy()
+end
 
 -- Initial state and first scan.
 if activePage then pages[activePage].Visible = false end
