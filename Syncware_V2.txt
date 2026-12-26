@@ -4931,10 +4931,13 @@ end
 
 function applyDefaultInspectionSetting()
     pcall(applyMythicInspectionFxSetting)
-    local ok, changed = pcall(function()
+    local ok, result = pcall(function()
         local replicatedStorage = game:GetService("ReplicatedStorage")
         local blaster = replicatedStorage:FindFirstChild("Blaster")
-        if not blaster then return 0 end
+        if not blaster then return false end
+
+        local viewModels = blaster:FindFirstChild("ViewModels")
+        if not viewModels then return false end
 
         local defaultAnimations = blaster:FindFirstChild("DefaultAnimations")
         local defaultInspect = defaultAnimations and defaultAnimations:FindFirstChild("Inspect")
@@ -4944,22 +4947,22 @@ function applyDefaultInspectionSetting()
             defaultInspectId = "rbxassetid://77653192250717"
         end
 
-        local changedCount = 0
+        local skinByViewModel = {}
         local capturedAnyOriginal = false
         for skinId, skin in pairs(GUN_SKIN_TESTS) do
             if skin.rarity == "Mythic" and type(skin.viewModel) == "string" then
-                local viewModel = blaster:FindFirstChild(skin.viewModel, true)
-                local animations = viewModel and viewModel:FindFirstChild("Animations")
+                skinByViewModel[skin.viewModel] = skinId
+                local template = viewModels:FindFirstChild(skin.viewModel)
+                local animations = template and template:FindFirstChild("Animations")
                 local inspectAnimation = animations and animations:FindFirstChild("Inspect")
                 if inspectAnimation and inspectAnimation:IsA("Animation") then
                     local originalId = mythicInspectOriginalIdsBySkin[skinId]
+                    local currentId = inspectAnimation.AnimationId
 
-                    -- Ignore a previously stored default ID: it is the override,
-                    -- not the Mythic's original animation. Capture only a genuine
-                    -- non-default template ID when no valid original is stored.
+                    -- Capture a genuine Mythic ID before applying any temporary
+                    -- override. Never mistake the shared default ID for an original.
                     if type(originalId) ~= "string" or originalId == "" or originalId == defaultInspectId then
                         originalId = nil
-                        local currentId = inspectAnimation.AnimationId
                         if type(currentId) == "string" and currentId ~= "" and currentId ~= defaultInspectId then
                             originalId = currentId
                             mythicInspectOriginalIdsBySkin[skinId] = currentId
@@ -4967,34 +4970,86 @@ function applyDefaultInspectionSetting()
                         end
                     end
 
-                    local desiredId
-                    if enabled.DefaultInspection then
-                        desiredId = defaultInspectId
-                    else
-                        desiredId = originalId
-                    end
-
-                    if desiredId and inspectAnimation.AnimationId ~= desiredId then
-                        local writeOk = pcall(function()
-                            inspectAnimation.AnimationId = desiredId
+                    -- Keep the source template on its original Mythic ID. The
+                    -- wrapper below substitutes the default only during cloning.
+                    if originalId and inspectAnimation.AnimationId ~= originalId then
+                        pcall(function()
+                            inspectAnimation.AnimationId = originalId
                         end)
-                        if writeOk then changedCount += 1 end
                     end
                 end
             end
         end
 
-        -- Persist newly captured originals immediately, including when the toggle
-        -- is switched ON, before another script execution can replace the table.
+        local scripts = blaster:FindFirstChild("Scripts")
+        local controllerModule = scripts and scripts:FindFirstChild("ViewModelController")
+        if controllerModule and controllerModule:IsA("ModuleScript") then
+            local controller = require(controllerModule)
+            if type(controller) == "table" and type(controller.fromTemplate) == "function" then
+                -- Preserve the true game function once. Re-execution replaces the
+                -- wrapper without stacking another wrapper on top of it.
+                if type(controller.__SyncwareOriginalFromTemplate) ~= "function" then
+                    controller.__SyncwareOriginalFromTemplate = controller.fromTemplate
+                end
+                local originalFromTemplate = controller.__SyncwareOriginalFromTemplate
+
+                controller.fromTemplate = function(viewModelName, handle, sounds, ...)
+                    local skinId = skinByViewModel[viewModelName]
+                    if not skinId then
+                        return originalFromTemplate(viewModelName, handle, sounds, ...)
+                    end
+
+                    local template = viewModels:FindFirstChild(viewModelName)
+                    local animations = template and template:FindFirstChild("Animations")
+                    local inspectAnimation = animations and animations:FindFirstChild("Inspect")
+                    if not inspectAnimation or not inspectAnimation:IsA("Animation") then
+                        return originalFromTemplate(viewModelName, handle, sounds, ...)
+                    end
+
+                    local originalId = mythicInspectOriginalIdsBySkin[skinId]
+                    local currentId = inspectAnimation.AnimationId
+                    if type(originalId) ~= "string" or originalId == "" or originalId == defaultInspectId then
+                        originalId = nil
+                        if type(currentId) == "string" and currentId ~= "" and currentId ~= defaultInspectId then
+                            originalId = currentId
+                            mythicInspectOriginalIdsBySkin[skinId] = currentId
+                        end
+                    end
+
+                    local selectedId = enabled.DefaultInspection and defaultInspectId or originalId
+                    if selectedId then
+                        pcall(function()
+                            inspectAnimation.AnimationId = selectedId
+                        end)
+                    end
+
+                    -- fromTemplate clones the model and loads its tracks synchronously.
+                    -- Restore the source template immediately after that clone is built.
+                    local callResults = table.pack(pcall(originalFromTemplate, viewModelName, handle, sounds, ...))
+                    local restoreId = originalId or currentId
+                    if restoreId and inspectAnimation.Parent then
+                        pcall(function()
+                            inspectAnimation.AnimationId = restoreId
+                        end)
+                    end
+
+                    if not callResults[1] then
+                        error(callResults[2], 0)
+                    end
+                    return table.unpack(callResults, 2, callResults.n)
+                end
+            end
+        end
+
         if capturedAnyOriginal then
             settingStore.MythicInspectOriginalIds = table.clone(mythicInspectOriginalIdsBySkin)
             if type(saveSettings) == "function" then
                 pcall(saveSettings)
             end
         end
-        return changedCount
+        return true
     end)
-    return ok and changed or 0
+    return ok and result == true
 end
 
 GUN_SKIN_ORDER = {"Batty", "BlackCat", "Blacktop", "Boo", "CandyCorn", "Chrome", "Cobweb", "Cookie", "Deagle", "DeagleFade", "Donut", "Exit", "Filigree", "FoodStickers", "GrandTourer", "Hearts", "Heritage", "HotRod", "Kryptek", "Kustom", "Learner", "Mint", "Camo", "Mummy", "NightDrive", "PinkCamo", "PinkGlitter", "Pizza", "Playtesters", "Spiky", "Taxi", "Tiger", "Toybox", "TrafficCone", "Woodland", "CandyCane", "Clockwork", "Fade", "Medic", "Frosty", "FullTank", "Gingerbread", "Hazard", "Ketchup", "Kringle", "Mustard", "Patrol", "GiftWrap", "Rally", "Reanimator", "Ronin", "Rudolph", "Scarecrow", "Scrapper", "TangledLights", "Sweater", "Undertaker", "Werewolf", "BigRig", "Cryo", "Dragster", "FinishLine", "GrapeSoda", "Ion", "Leaves", "Nutcracker", "Operator", "OrangeSoda", "Outbreak", "Peppermint", "Holly", "PresentWrap", "Sakura", "Silencer", "FirstSnow", "SnowyTree", "Vacancy", "Viper", "Water", "Banana", "Burrito", "Inferno", "Kinship", "Leviathan", "Tannenbaum", "SnowGlobe", "Sovereign", "Tempest", "Vampire", "Void", "Witch", "Zephyr", "Abyss", "Candy", "Carousel", "Catnap", "Cosmic", "Fish", "Hellfire", "Krampus", "MoonJelly", "Phantom", "Prismatic", "PumpkinKing", "Seraph", "SpecimenZero", "Starbearer"}
@@ -5138,11 +5193,9 @@ addSection("Gun Skins", "Gun Skins", "Catalog pistol finishes, including Mythic 
 
 addSection("Gun Skins", "Inspection", "Cosmetic inspection animation override for Mythic pistols.")
 addToggle("Gun Skins", "DefaultInspection", "Default Inspection", "Uses the shared inspect animation. Re-equip the pistol if its viewmodel is already loaded.")
-if enabled.DefaultInspection then
-    task.defer(function()
-        pcall(applyDefaultInspectionSetting)
-    end)
-end
+task.defer(function()
+    pcall(applyDefaultInspectionSetting)
+end)
 skinStatusLabel = Instance.new("TextLabel")
 skinStatusLabel.Name = "SkinChangerStatus"
 skinStatusLabel.Size = UDim2.new(1, -4, 0, 38)
