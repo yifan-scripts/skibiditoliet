@@ -3553,6 +3553,11 @@ addToggle("Privacy", "HideUsername", "Hide Username", "Randomizes only your own 
 addSection("Settings", "General Settings", "Your settings save automatically when supported.")
 
 
+-- Shared color helper must be defined before slider gradients use it.
+function mixColor(a, b, alpha)
+    return a:Lerp(b, math.clamp(alpha, 0, 1))
+end
+
 function addValueSlider(pageName, labelText, minimum, maximum, step, initialValue, callback, accentRole)
     local card = Instance.new("Frame")
     card.Size = UDim2.new(1, -4, 0, 58)
@@ -3943,11 +3948,6 @@ if pages.Admin then
     addSection("Admin", "Local diagnostics", "This LocalScript cannot securely enumerate users across servers or revoke another client's access.")
     addSection("Admin", "Owner identity", "UserId: " .. tostring(LocalPlayer.UserId))
     addSection("Admin", "Session", "Local session diagnostics only; no shared usage database is available.")
-end
-
--- Shared color helper must be defined before Overview cards use it.
-function mixColor(a, b, alpha)
-    return a:Lerp(b, math.clamp(alpha, 0, 1))
 end
 
 -- Overview dashboard cards: compact, grouped information without fabricated live stats.
