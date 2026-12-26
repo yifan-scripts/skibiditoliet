@@ -122,11 +122,35 @@ task.spawn(function()
     if ok then avatarImage.Image = thumbnail end
 end)
 
-for i = 1, 24 do
-    loadingText.Text = "Loading" .. string.rep(".", (i - 1) % 4)
-    loadingFill.Size = UDim2.fromScale(i / 24, 1)
-    task.wait(0.075)
-end
+-- Four-second loading animation. State is stored on the script environment
+-- so this section does not consume additional top-level Luau local registers.
+loadingAnimationFinished = false
+loadingDotIndex = 1
+loadingDotStates = {".", "..", "..."}
+task.spawn(function()
+    while not loadingAnimationFinished do
+        loadingText.Text = "Loading" .. loadingDotStates[loadingDotIndex]
+        task.wait(1)
+        loadingDotIndex = (loadingDotIndex % #loadingDotStates) + 1
+    end
+end)
+
+loadingFirstPhase = TweenService:Create(
+    loadingFill,
+    TweenInfo.new(3, Enum.EasingStyle.Linear, Enum.EasingDirection.Out),
+    {Size = UDim2.fromScale(0.40, 1)}
+)
+loadingFirstPhase:Play()
+loadingFirstPhase.Completed:Wait()
+
+loadingFinalPhase = TweenService:Create(
+    loadingFill,
+    TweenInfo.new(1, Enum.EasingStyle.Linear, Enum.EasingDirection.Out),
+    {Size = UDim2.fromScale(1, 1)}
+)
+loadingFinalPhase:Play()
+loadingFinalPhase.Completed:Wait()
+loadingAnimationFinished = true
 
 isOwner = LocalPlayer.UserId == OWNER_USER_ID
 displayName = LocalPlayer.Name == "xSaIvation" and "Yifan" or LocalPlayer.Name
@@ -226,7 +250,8 @@ enabled = {
     HideUsername = false,
     InstantPrompt = false,
     AutoPickup = false,
-    AutoPrompt = false
+    AutoPrompt = false,
+    DefaultInspection = false
 }
 
 --==================================================
@@ -3474,6 +3499,12 @@ function addToggle(pageName, key, label, description, previewColor)
             if enabled.Medkits then scanAllMedkits() else clearCategory("Medkits") end
         elseif key == "StreamMode" or key == "HideUsername" then
             refreshPlayerBoardNames()
+        elseif key == "DefaultInspection" then
+            if type(applyDefaultInspectionSetting) == "function" then
+                task.defer(function()
+                    pcall(applyDefaultInspectionSetting)
+                end)
+            end
         elseif key == "InstantPrompt" then
             for prompt in pairs(originalPromptHoldDurations or {}) do
                 if prompt and prompt.Parent then applyInstantPrompt(prompt) end
@@ -3564,10 +3595,19 @@ function addValueSlider(pageName, labelText, minimum, maximum, step, initialValu
     Instance.new("UICorner", bar).CornerRadius = UDim.new(1, 0)
     local fill = Instance.new("Frame")
     fill.Size = UDim2.fromScale(0, 1)
-    fill.BackgroundColor3 = accentRole == "secondary" and Color3.fromRGB(75, 185, 195) or SPX_ACCENT
+    fill.BackgroundColor3 = primaryThemeColor or SPX_ACCENT
     fill.BorderSizePixel = 0
     fill.Parent = bar
-    table.insert(themeSliderFills, {object = fill, role = accentRole or "primary"})
+    local fillGradient = Instance.new("UIGradient")
+    fillGradient.Name = "ThemeSliderGradient"
+    fillGradient.Rotation = 0
+    fillGradient.Color = ColorSequence.new({
+        ColorSequenceKeypoint.new(0, primaryThemeColor or SPX_ACCENT),
+        ColorSequenceKeypoint.new(0.5, mixColor(primaryThemeColor or SPX_ACCENT, secondaryThemeColor or SPX_ACCENT, 0.5)),
+        ColorSequenceKeypoint.new(1, secondaryThemeColor or SPX_ACCENT)
+    })
+    fillGradient.Parent = fill
+    table.insert(themeSliderFills, {object = fill, gradient = fillGradient, role = accentRole or "primary"})
     Instance.new("UICorner", fill).CornerRadius = UDim.new(1, 0)
     -- Use a generous invisible hit target so the 6px visual track remains
     -- easy to grab on touchscreens without changing its appearance.
@@ -4081,7 +4121,15 @@ function applyThemeColors()
     end
     for _, entry in ipairs(themeSliderFills) do
         if entry.object and entry.object.Parent then
-            entry.object.BackgroundColor3 = entry.role == "secondary" and secondaryThemeColor or primaryThemeColor
+            entry.object.BackgroundColor3 = primaryThemeColor
+            local gradient = entry.gradient or entry.object:FindFirstChild("ThemeSliderGradient")
+            if gradient then
+                gradient.Color = ColorSequence.new({
+                    ColorSequenceKeypoint.new(0, primaryThemeColor),
+                    ColorSequenceKeypoint.new(0.5, mixColor(primaryThemeColor, secondaryThemeColor, 0.5)),
+                    ColorSequenceKeypoint.new(1, secondaryThemeColor)
+                })
+            end
         end
     end
     if primaryPreview then primaryPreview.BackgroundColor3 = primaryThemeColor end
@@ -4091,12 +4139,25 @@ function applyThemeColors()
 end
 
 function applyGlassSettings()
-    panel.BackgroundColor3 = mixColor(Color3.fromRGB(17, 15, 24), primaryThemeColor or SPX_ACCENT, 0.16)
-    sidebar.BackgroundColor3 = mixColor(Color3.fromRGB(23, 19, 32), secondaryThemeColor or SPX_ACCENT, 0.12)
-    topBar.BackgroundColor3 = mixColor(SPX_PANEL, primaryThemeColor or SPX_ACCENT, 0.12)
+    local primaryGlass = primaryThemeColor or SPX_ACCENT
+    local secondaryGlass = secondaryThemeColor or primaryGlass
+    local blendedGlassAccent = mixColor(primaryGlass, secondaryGlass, 0.42)
+    panel.BackgroundColor3 = mixColor(Color3.fromRGB(17, 15, 24), primaryGlass, 0.16)
+    panelGradient.Color = ColorSequence.new({
+        ColorSequenceKeypoint.new(0, mixColor(Color3.fromRGB(39, 29, 55), primaryGlass, 0.22)),
+        ColorSequenceKeypoint.new(0.55, mixColor(Color3.fromRGB(25, 22, 35), blendedGlassAccent, 0.20)),
+        ColorSequenceKeypoint.new(1, mixColor(Color3.fromRGB(12, 13, 22), secondaryGlass, 0.22))
+    })
+    sidebar.BackgroundColor3 = mixColor(Color3.fromRGB(23, 19, 32), secondaryGlass, 0.32)
+    topBar.BackgroundColor3 = mixColor(SPX_PANEL, blendedGlassAccent, 0.20)
     panel.BackgroundTransparency = math.clamp(glassTransparency + 0.04, 0.05, 0.82)
     if glassTintLayer then
-        glassTintLayer.BackgroundColor3 = mixColor(Color3.fromRGB(80, 58, 120), primaryThemeColor or SPX_ACCENT, 0.24)
+        glassTintLayer.BackgroundColor3 = blendedGlassAccent
+        glassTintGradient.Color = ColorSequence.new({
+            ColorSequenceKeypoint.new(0, primaryGlass),
+            ColorSequenceKeypoint.new(0.52, blendedGlassAccent),
+            ColorSequenceKeypoint.new(1, secondaryGlass)
+        })
         glassTintLayer.BackgroundTransparency = math.clamp(0.94 - glassBorderOpacity * 0.08, 0.82, 0.96)
     end
     if glassTopReflection then
@@ -4117,7 +4178,7 @@ function applyGlassSettings()
             edge.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
             edge.Parent = surface
         end
-        edge.Color = mixColor(Color3.fromRGB(205, 190, 245), primaryThemeColor or SPX_ACCENT, 0.28)
+        edge.Color = mixColor(primaryGlass, secondaryGlass, 0.48)
         edge.Thickness = 0.8
         edge.Transparency = math.clamp(1 - glassBorderOpacity * 0.72, 0.48, 0.92)
 
@@ -4128,7 +4189,8 @@ function applyGlassSettings()
             gradient.Rotation = 90
             gradient.Parent = surface
         end
-        local upper = mixColor(surface.BackgroundColor3, primaryThemeColor or SPX_ACCENT, tintAmount or 0.10)
+        local surfaceAccent = surface == sidebar and secondaryGlass or blendedGlassAccent
+        local upper = mixColor(surface.BackgroundColor3, surfaceAccent, tintAmount or 0.10)
         local lower = mixColor(surface.BackgroundColor3, Color3.fromRGB(8, 7, 14), 0.20)
         gradient.Color = ColorSequence.new({
             ColorSequenceKeypoint.new(0, upper),
@@ -4870,6 +4932,49 @@ GUN_SKIN_TESTS = {
     SpecimenZero = {label = "Specimen Zero", rarity = "Mythic", viewModel = "Pistol_specimenzero" },
     Starbearer = {label = "Starbearer", rarity = "Mythic", viewModel = "Pistol_starbearer" },
 }
+-- Local-only Mythic inspection override. The game's ViewModelController loads
+-- animation tracks from each template when it builds a viewmodel, so this changes
+-- only the template AnimationId. An already-loaded viewmodel may need to be
+-- re-equipped/rebuilt before its cached inspection track reflects the change.
+mythicInspectOriginalIds = setmetatable({}, {__mode = "k"})
+function applyDefaultInspectionSetting()
+    local ok, changed = pcall(function()
+        local replicatedStorage = game:GetService("ReplicatedStorage")
+        local blaster = replicatedStorage:FindFirstChild("Blaster")
+        if not blaster then return 0 end
+        local defaultAnimations = blaster:FindFirstChild("DefaultAnimations")
+        local defaultInspect = defaultAnimations and defaultAnimations:FindFirstChild("Inspect")
+        local defaultInspectId = defaultInspect and defaultInspect:IsA("Animation")
+            and defaultInspect.AnimationId or "rbxassetid://77653192250717"
+        if type(defaultInspectId) ~= "string" or defaultInspectId == "" then
+            defaultInspectId = "rbxassetid://77653192250717"
+        end
+        local changedCount = 0
+        for _, skin in pairs(GUN_SKIN_TESTS) do
+            if skin.rarity == "Mythic" and type(skin.viewModel) == "string" then
+                local viewModel = blaster:FindFirstChild(skin.viewModel, true)
+                local animations = viewModel and viewModel:FindFirstChild("Animations")
+                local inspectAnimation = animations and animations:FindFirstChild("Inspect")
+                if inspectAnimation and inspectAnimation:IsA("Animation") then
+                    if mythicInspectOriginalIds[inspectAnimation] == nil then
+                        mythicInspectOriginalIds[inspectAnimation] = inspectAnimation.AnimationId
+                    end
+                    local desiredId = enabled.DefaultInspection
+                        and defaultInspectId
+                        or mythicInspectOriginalIds[inspectAnimation]
+                    if inspectAnimation.AnimationId ~= desiredId then
+                        local writeOk = pcall(function()
+                            inspectAnimation.AnimationId = desiredId
+                        end)
+                        if writeOk then changedCount += 1 end
+                    end
+                end
+            end
+        end
+        return changedCount
+    end)
+    return ok and changed or 0
+end
 GUN_SKIN_ORDER = {"Batty", "BlackCat", "Blacktop", "Boo", "CandyCorn", "Chrome", "Cobweb", "Cookie", "Deagle", "DeagleFade", "Donut", "Exit", "Filigree", "FoodStickers", "GrandTourer", "Hearts", "Heritage", "HotRod", "Kryptek", "Kustom", "Learner", "Mint", "Camo", "Mummy", "NightDrive", "PinkCamo", "PinkGlitter", "Pizza", "Playtesters", "Spiky", "Taxi", "Tiger", "Toybox", "TrafficCone", "Woodland", "CandyCane", "Clockwork", "Fade", "Medic", "Frosty", "FullTank", "Gingerbread", "Hazard", "Ketchup", "Kringle", "Mustard", "Patrol", "GiftWrap", "Rally", "Reanimator", "Ronin", "Rudolph", "Scarecrow", "Scrapper", "TangledLights", "Sweater", "Undertaker", "Werewolf", "BigRig", "Cryo", "Dragster", "FinishLine", "GrapeSoda", "Ion", "Leaves", "Nutcracker", "Operator", "OrangeSoda", "Outbreak", "Peppermint", "Holly", "PresentWrap", "Sakura", "Silencer", "FirstSnow", "SnowyTree", "Vacancy", "Viper", "Water", "Banana", "Burrito", "Inferno", "Kinship", "Leviathan", "Tannenbaum", "SnowGlobe", "Sovereign", "Tempest", "Vampire", "Void", "Witch", "Zephyr", "Abyss", "Candy", "Carousel", "Catnap", "Cosmic", "Fish", "Hellfire", "Krampus", "MoonJelly", "Phantom", "Prismatic", "PumpkinKing", "Seraph", "SpecimenZero", "Starbearer"}
 -- Keep vaulted pistol finishes out of the main catalog list and show them
 -- together in the separate Exclusives section at the bottom of Gun Skins.
@@ -5072,6 +5177,13 @@ for _, skinId in ipairs(VAULTED_GUN_SKIN_ORDER) do
 end
 updateSkinStatus()
 updateSkinButtonStates()
+addSection("Gun Skins", "Inspection", "Cosmetic inspection animation override for Mythic pistols.")
+addToggle("Gun Skins", "DefaultInspection", "Default Inspection", "Uses the shared inspect animation. Re-equip the pistol if its viewmodel is already loaded.")
+if enabled.DefaultInspection then
+    task.defer(function()
+        pcall(applyDefaultInspectionSetting)
+    end)
+end
 
 --==================================================
 -- LOCAL FISTS / KNIFE SKIN PREVIEW
