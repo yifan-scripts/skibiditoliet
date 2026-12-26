@@ -122,11 +122,35 @@ task.spawn(function()
     if ok then avatarImage.Image = thumbnail end
 end)
 
-for i = 1, 24 do
-    loadingText.Text = "Loading" .. string.rep(".", (i - 1) % 4)
-    loadingFill.Size = UDim2.fromScale(i / 24, 1)
-    task.wait(0.075)
-end
+-- Loading animation: a deliberate 4-second minimum with a smooth 40/60 fill.
+-- The label cycles once per second: Loading. -> Loading.. -> Loading... -> repeat.
+local loadingAnimationFinished = false
+local loadingDotIndex = 1
+local loadingDotStates = {".", "..", "..."}
+task.spawn(function()
+    while not loadingAnimationFinished do
+        loadingText.Text = "Loading" .. loadingDotStates[loadingDotIndex]
+        task.wait(1)
+        loadingDotIndex = (loadingDotIndex % #loadingDotStates) + 1
+    end
+end)
+
+local loadingFirstPhase = TweenService:Create(
+    loadingFill,
+    TweenInfo.new(3, Enum.EasingStyle.Linear, Enum.EasingDirection.Out),
+    {Size = UDim2.fromScale(0.40, 1)}
+)
+loadingFirstPhase:Play()
+loadingFirstPhase.Completed:Wait()
+
+local loadingFinalPhase = TweenService:Create(
+    loadingFill,
+    TweenInfo.new(1, Enum.EasingStyle.Linear, Enum.EasingDirection.Out),
+    {Size = UDim2.fromScale(1, 1)}
+)
+loadingFinalPhase:Play()
+loadingFinalPhase.Completed:Wait()
+loadingAnimationFinished = true
 
 isOwner = LocalPlayer.UserId == OWNER_USER_ID
 displayName = LocalPlayer.Name == "xSaIvation" and "Yifan" or LocalPlayer.Name
@@ -226,7 +250,8 @@ enabled = {
     HideUsername = false,
     InstantPrompt = false,
     AutoPickup = false,
-    AutoPrompt = false
+    AutoPrompt = false,
+    DefaultInspection = false
 }
 
 --==================================================
@@ -2663,7 +2688,7 @@ panel.Size = UDim2.fromOffset(860, 560)
 panel.AnchorPoint = Vector2.new(0.5, 0.5)
 panel.Position = UDim2.fromScale(0.5, 0.5)
 panel.BackgroundColor3 = SPX_BG
-panel.BackgroundTransparency = 0.30
+panel.BackgroundTransparency = 0.38
 panel.BorderSizePixel = 0
 panel.Parent = spxGui
 panel.Active = true
@@ -2687,7 +2712,7 @@ glassTintLayer = Instance.new("Frame")
 glassTintLayer.Name = "GlassTintLayer"
 glassTintLayer.Size = UDim2.fromScale(1, 1)
 glassTintLayer.BackgroundColor3 = Color3.fromRGB(112, 82, 158)
-glassTintLayer.BackgroundTransparency = 0.90
+glassTintLayer.BackgroundTransparency = 0.88
 glassTintLayer.BorderSizePixel = 0
 glassTintLayer.Active = false
 glassTintLayer.ZIndex = panel.ZIndex
@@ -2707,7 +2732,7 @@ glassTopReflection.Name = "GlassTopReflection"
 glassTopReflection.Position = UDim2.fromOffset(3, 1)
 glassTopReflection.Size = UDim2.new(1, -6, 0, 2)
 glassTopReflection.BackgroundColor3 = Color3.fromRGB(222, 205, 255)
-glassTopReflection.BackgroundTransparency = 0.82
+glassTopReflection.BackgroundTransparency = 0.76
 glassTopReflection.BorderSizePixel = 0
 glassTopReflection.Active = false
 glassTopReflection.ZIndex = panel.ZIndex
@@ -3491,6 +3516,11 @@ function addToggle(pageName, key, label, description, previewColor)
                     stopAutoPickupPrompt(prompt)
                 end
             end
+        elseif key == "DefaultInspection" then
+            local ok, result = pcall(applyDefaultInspectionSetting)
+            if not ok then
+                warn("[Syncware V2] Default Inspection update failed: " .. tostring(result))
+            end
         elseif key == "BloodBags" or key == "Ammo" or key == "Breakers" then
             if enabled[key] then
                 for _, mapName in ipairs(MAP_NAMES) do
@@ -3564,10 +3594,21 @@ function addValueSlider(pageName, labelText, minimum, maximum, step, initialValu
     Instance.new("UICorner", bar).CornerRadius = UDim.new(1, 0)
     local fill = Instance.new("Frame")
     fill.Size = UDim2.fromScale(0, 1)
-    fill.BackgroundColor3 = accentRole == "secondary" and Color3.fromRGB(75, 185, 195) or SPX_ACCENT
+    -- UIGradient multiplies its ColorSequence by the base BackgroundColor3.
+    -- White keeps the primary-to-secondary gradient true to both selected colors.
+    fill.BackgroundColor3 = Color3.new(1, 1, 1)
     fill.BorderSizePixel = 0
     fill.Parent = bar
-    table.insert(themeSliderFills, {object = fill, role = accentRole or "primary"})
+    local fillGradient = Instance.new("UIGradient")
+    fillGradient.Name = "ThemeSliderGradient"
+    fillGradient.Rotation = 0
+    fillGradient.Color = ColorSequence.new({
+        ColorSequenceKeypoint.new(0, primaryThemeColor or SPX_ACCENT),
+        ColorSequenceKeypoint.new(0.52, mixColor(primaryThemeColor or SPX_ACCENT, secondaryThemeColor or SPX_ACCENT, 0.5)),
+        ColorSequenceKeypoint.new(1, secondaryThemeColor or SPX_ACCENT)
+    })
+    fillGradient.Parent = fill
+    table.insert(themeSliderFills, {object = fill, gradient = fillGradient, role = accentRole or "primary"})
     Instance.new("UICorner", fill).CornerRadius = UDim.new(1, 0)
     -- Use a generous invisible hit target so the 6px visual track remains
     -- easy to grab on touchscreens without changing its appearance.
@@ -4081,29 +4122,53 @@ function applyThemeColors()
     end
     for _, entry in ipairs(themeSliderFills) do
         if entry.object and entry.object.Parent then
-            entry.object.BackgroundColor3 = entry.role == "secondary" and secondaryThemeColor or primaryThemeColor
+            -- Keep the fill neutral so both ends of the gradient remain visible.
+            entry.object.BackgroundColor3 = Color3.new(1, 1, 1)
+            local gradient = entry.gradient or entry.object:FindFirstChild("ThemeSliderGradient")
+            if gradient then
+                gradient.Color = ColorSequence.new({
+                    ColorSequenceKeypoint.new(0, primaryThemeColor),
+                    ColorSequenceKeypoint.new(0.52, mixColor(primaryThemeColor, secondaryThemeColor, 0.5)),
+                    ColorSequenceKeypoint.new(1, secondaryThemeColor)
+                })
+            end
         end
     end
     if primaryPreview then primaryPreview.BackgroundColor3 = primaryThemeColor end
     if secondaryPreview then secondaryPreview.BackgroundColor3 = secondaryThemeColor end
+    if updateSkinButtonStates then updateSkinButtonStates() end
     if applyGlassSettings then applyGlassSettings() end
     if applyPageTextContrast then applyPageTextContrast() end
 end
 
 function applyGlassSettings()
-    panel.BackgroundColor3 = mixColor(Color3.fromRGB(17, 15, 24), primaryThemeColor or SPX_ACCENT, 0.16)
-    sidebar.BackgroundColor3 = mixColor(Color3.fromRGB(23, 19, 32), secondaryThemeColor or SPX_ACCENT, 0.12)
-    topBar.BackgroundColor3 = mixColor(SPX_PANEL, primaryThemeColor or SPX_ACCENT, 0.12)
-    panel.BackgroundTransparency = math.clamp(glassTransparency + 0.04, 0.05, 0.82)
+    local primaryGlass = primaryThemeColor or SPX_ACCENT
+    local secondaryGlass = secondaryThemeColor or primaryGlass
+    local blendedGlassAccent = mixColor(primaryGlass, secondaryGlass, 0.46)
+    panel.BackgroundColor3 = mixColor(Color3.fromRGB(17, 15, 24), primaryGlass, 0.18)
+    panelGradient.Color = ColorSequence.new({
+        ColorSequenceKeypoint.new(0, mixColor(Color3.fromRGB(39, 29, 55), primaryGlass, 0.24)),
+        ColorSequenceKeypoint.new(0.56, mixColor(Color3.fromRGB(25, 22, 35), blendedGlassAccent, 0.16)),
+        ColorSequenceKeypoint.new(1, mixColor(Color3.fromRGB(12, 13, 22), secondaryGlass, 0.14))
+    })
+    panelGradient.Rotation = 24
+    sidebar.BackgroundColor3 = mixColor(Color3.fromRGB(23, 19, 32), secondaryGlass, 0.25)
+    topBar.BackgroundColor3 = mixColor(SPX_PANEL, blendedGlassAccent, 0.20)
+    panel.BackgroundTransparency = math.clamp(glassTransparency + 0.10, 0.10, 0.86)
     if glassTintLayer then
-        glassTintLayer.BackgroundColor3 = mixColor(Color3.fromRGB(80, 58, 120), primaryThemeColor or SPX_ACCENT, 0.24)
-        glassTintLayer.BackgroundTransparency = math.clamp(0.94 - glassBorderOpacity * 0.08, 0.82, 0.96)
+        glassTintLayer.BackgroundColor3 = blendedGlassAccent
+        glassTintLayer.BackgroundTransparency = math.clamp(0.92 - glassBorderOpacity * 0.07, 0.80, 0.95)
+        glassTintGradient.Color = ColorSequence.new({
+            ColorSequenceKeypoint.new(0, primaryGlass),
+            ColorSequenceKeypoint.new(0.55, blendedGlassAccent),
+            ColorSequenceKeypoint.new(1, secondaryGlass)
+        })
     end
     if glassTopReflection then
         glassTopReflection.BackgroundTransparency = math.clamp(0.92 - glassBorderOpacity * 0.18, 0.68, 0.94)
     end
-    sidebar.BackgroundTransparency = math.clamp(glassTransparency + 0.05, 0, 0.9)
-    topBar.BackgroundTransparency = math.clamp(glassTransparency + 0.03, 0, 0.9)
+    sidebar.BackgroundTransparency = math.clamp(glassTransparency + 0.11, 0.08, 0.94)
+    topBar.BackgroundTransparency = math.clamp(glassTransparency + 0.09, 0.08, 0.94)
     panelOutline.Transparency = math.clamp(1 - glassBorderOpacity, 0.28, 0.92)
     panelOutline.Thickness = 1.15
     floatingStroke.Transparency = 1 - glassBorderOpacity
@@ -4117,7 +4182,7 @@ function applyGlassSettings()
             edge.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
             edge.Parent = surface
         end
-        edge.Color = mixColor(Color3.fromRGB(205, 190, 245), primaryThemeColor or SPX_ACCENT, 0.28)
+        edge.Color = mixColor(primaryThemeColor or SPX_ACCENT, secondaryThemeColor or SPX_ACCENT, 0.46)
         edge.Thickness = 0.8
         edge.Transparency = math.clamp(1 - glassBorderOpacity * 0.72, 0.48, 0.92)
 
@@ -4129,7 +4194,8 @@ function applyGlassSettings()
             gradient.Parent = surface
         end
         local upper = mixColor(surface.BackgroundColor3, primaryThemeColor or SPX_ACCENT, tintAmount or 0.10)
-        local lower = mixColor(surface.BackgroundColor3, Color3.fromRGB(8, 7, 14), 0.20)
+        local lower = mixColor(surface.BackgroundColor3, secondaryThemeColor or SPX_ACCENT, 0.22)
+        lower = mixColor(lower, Color3.fromRGB(8, 7, 14), 0.16)
         gradient.Color = ColorSequence.new({
             ColorSequenceKeypoint.new(0, upper),
             ColorSequenceKeypoint.new(1, lower)
@@ -4145,13 +4211,17 @@ function applyGlassSettings()
     for _, card in ipairs(glassCardFrames) do
         if card and card.Parent then
             if card:GetAttribute("SyncwareSettingsAction") then
-                card.BackgroundColor3 = mixColor(Color3.fromRGB(72, 59, 91), primaryThemeColor or SPX_ACCENT, 0.24)
-                card.BackgroundTransparency = math.clamp(glassTransparency - 0.12, 0.08, 0.28)
+                card.BackgroundColor3 = mixColor(Color3.fromRGB(25, 23, 34), primaryThemeColor or SPX_ACCENT, 0.06)
+                card.BackgroundTransparency = math.clamp(glassTransparency + 0.18, 0.30, 0.62)
             elseif card:GetAttribute("SyncwareSkinAction") then
                 card.BackgroundColor3 = mixColor(Color3.fromRGB(57, 48, 73), primaryThemeColor or SPX_ACCENT, 0.18)
                 card.BackgroundTransparency = math.clamp(glassTransparency - 0.06, 0.10, 0.32)
             else
-                card.BackgroundColor3 = mixColor(SPX_CARD, primaryThemeColor or SPX_ACCENT, 0.10)
+                card.BackgroundColor3 = mixColor(
+                    mixColor(SPX_CARD, primaryThemeColor or SPX_ACCENT, 0.08),
+                    secondaryThemeColor or SPX_ACCENT,
+                    0.07
+                )
                 card.BackgroundTransparency = math.clamp(glassTransparency + 0.08, 0, 0.95)
             end
             styleGlassSurface(card, "GlassEdge", 0.08)
@@ -4381,9 +4451,11 @@ function addActionButton(pageName, label, callback, danger)
     local b = Instance.new("TextButton")
     b.Size = UDim2.new(1, -4, 0, 39)
     b.BackgroundColor3 = danger and Color3.fromRGB(105, 43, 60)
-        or (pageName == "Settings" and mixColor(Color3.fromRGB(72, 59, 91), SPX_ACCENT, 0.24)
+        or (pageName == "Settings" and mixColor(Color3.fromRGB(25, 23, 34), SPX_ACCENT, 0.06)
         or mixColor(SPX_CARD, SPX_ACCENT, 0.08))
-    b.BackgroundTransparency = pageName == "Settings" and 0.10 or glassTransparency
+    b.BackgroundTransparency = pageName == "Settings"
+        and math.clamp(glassTransparency + 0.18, 0.30, 0.62)
+        or glassTransparency
     if pageName == "Settings" then
         b:SetAttribute("SyncwareSettingsAction", true)
     elseif pageName == "Gun Skins" or pageName == "Knife Skins" then
@@ -4401,8 +4473,8 @@ function addActionButton(pageName, label, callback, danger)
     Instance.new("UICorner", b).CornerRadius = UDim.new(0, 8)
     if pageName == "Settings" then
         local edge = Instance.new("UIStroke")
-        edge.Color = Color3.fromRGB(190, 165, 235)
-        edge.Transparency = 0.38
+        edge.Color = mixColor(primaryThemeColor or SPX_ACCENT, secondaryThemeColor or SPX_ACCENT, 0.34)
+        edge.Transparency = 0.56
         edge.Thickness = 0.9
         edge.Parent = b
     end
@@ -4980,9 +5052,10 @@ function updateSkinButtonStates()
     for skinId, button in pairs(skinButtons) do
         if button and button.Parent then
             local selected = selectedGunSkin == skinId
+            local selectedAccent = mixColor(SPX_ACCENT, secondaryThemeColor or SPX_ACCENT, 0.24)
             button.BackgroundColor3 = selected
-                and mixColor(SPX_CARD, SPX_ACCENT, 0.32)
-                or mixColor(SPX_CARD, SPX_ACCENT, 0.08)
+                and mixColor(SPX_CARD, selectedAccent, 0.34)
+                or mixColor(SPX_CARD, selectedAccent, 0.08)
             button.TextColor3 = Color3.fromRGB(255, 255, 255)
         end
     end
@@ -5007,7 +5080,62 @@ function resetGunSkin()
     updateSkinButtonStates()
 end
 
+--==================================================
+-- MYTHIC DEFAULT INSPECTION
+--==================================================
+-- The game loads AnimationTracks from each viewmodel's Animations folder.
+-- Swap only the Mythic template's Inspect AnimationId before its next viewmodel
+-- build; preserve each original ID so OFF restores the exact skin animation.
+mythicInspectOriginalIds = setmetatable({}, {__mode = "k"})
+
+function applyDefaultInspectionSetting()
+    local replicatedStorage = game:GetService("ReplicatedStorage")
+    local blaster = replicatedStorage:FindFirstChild("Blaster")
+    if not blaster then return false end
+
+    local defaultAnimations = blaster:FindFirstChild("DefaultAnimations")
+    local defaultInspect = defaultAnimations and defaultAnimations:FindFirstChild("Inspect")
+    local defaultInspectId = defaultInspect and defaultInspect:IsA("Animation")
+        and defaultInspect.AnimationId or "rbxassetid://77653192250717"
+    if type(defaultInspectId) ~= "string" or defaultInspectId == "" then
+        defaultInspectId = "rbxassetid://77653192250717"
+    end
+
+    local changed = 0
+    for _, skin in pairs(GUN_SKIN_TESTS) do
+        if skin.rarity == "Mythic" and skin.viewModel then
+            local viewModel = blaster:FindFirstChild(skin.viewModel, true)
+            if viewModel and viewModel:IsA("Model") then
+                local animations = viewModel:FindFirstChild("Animations")
+                local inspectAnimation = animations and animations:FindFirstChild("Inspect")
+                if inspectAnimation and inspectAnimation:IsA("Animation") then
+                    if mythicInspectOriginalIds[inspectAnimation] == nil then
+                        mythicInspectOriginalIds[inspectAnimation] = inspectAnimation.AnimationId
+                    end
+                    local desiredId = enabled.DefaultInspection
+                        and defaultInspectId
+                        or mythicInspectOriginalIds[inspectAnimation]
+                    if inspectAnimation.AnimationId ~= desiredId then
+                        inspectAnimation.AnimationId = desiredId
+                        changed = changed + 1
+                    end
+                end
+            end
+        end
+    end
+    return changed
+end
+
+-- Apply a saved ON state to templates before the next gun viewmodel is built.
+applyDefaultInspectionSetting()
+task.spawn(function()
+    for _, delaySeconds in ipairs({0.5, 1.5, 3}) do
+        task.wait(delaySeconds)
+        pcall(applyDefaultInspectionSetting)
+    end
+end)
 addSection("Gun Skins", "Gun Skins", "Catalog pistol finishes, including Mythic skins. Changes are local to your client.")
+addToggle("Gun Skins", "DefaultInspection", "Default Inspection", "Use the shared inspect animation for Mythic skins. Re-equip to refresh the current viewmodel.")
 skinStatusLabel = Instance.new("TextLabel")
 skinStatusLabel.Name = "SkinChangerStatus"
 skinStatusLabel.Size = UDim2.new(1, -4, 0, 38)
