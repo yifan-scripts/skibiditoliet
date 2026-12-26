@@ -2670,6 +2670,8 @@ panel.BackgroundTransparency = 0.30
 panel.BorderSizePixel = 0
 panel.Parent = spxGui
 panel.Active = true
+-- Keep the actual Syncware panel hidden until the post-load intro is finished.
+panel.Visible = false
 Instance.new("UICorner", panel).CornerRadius = UDim.new(0, 22)
 
 panelOutline = Instance.new("UIStroke")
@@ -2973,7 +2975,7 @@ floatingReopen.Text = "S"
 floatingReopen.TextColor3 = SPX_TEXT
 floatingReopen.Font = Enum.Font.GothamBlack
 floatingReopen.TextSize = 24
-floatingReopen.Visible = true
+floatingReopen.Visible = false
 floatingReopen.Parent = spxGui
 Instance.new("UICorner", floatingReopen).CornerRadius = UDim.new(0, 16)
 floatingStroke = Instance.new("UIStroke")
@@ -6345,7 +6347,7 @@ do
     bindResponsiveCamera(responsiveCamera)
 end
 panelAnimating = false
-panelIsOpen = true
+panelIsOpen = false
 panelTransparency = {}
 if responsiveTargetScale then panelScale.Scale = responsiveTargetScale end
 function rememberPanelTransparency(object)
@@ -6711,9 +6713,12 @@ do
     introGui:Destroy()
 end
 
--- Only after the intro has completely disappeared, reveal the main panel.
+-- Only after the intro has completely disappeared, reveal the UI panels.
+-- openPanel() animates the smaller legacy control frame; showPanel() animates
+-- the actual large Syncware V2 panel and its glass interface.
 panelOpen = false
 openPanel()
+showPanel()
 
 -- Initial state and first scan.
 if activePage then pages[activePage].Visible = false end
