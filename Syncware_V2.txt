@@ -122,35 +122,11 @@ task.spawn(function()
     if ok then avatarImage.Image = thumbnail end
 end)
 
--- Loading animation: a deliberate 4-second minimum with a smooth 40/60 fill.
--- The label cycles once per second: Loading. -> Loading.. -> Loading... -> repeat.
-local loadingAnimationFinished = false
-local loadingDotIndex = 1
-local loadingDotStates = {".", "..", "..."}
-task.spawn(function()
-    while not loadingAnimationFinished do
-        loadingText.Text = "Loading" .. loadingDotStates[loadingDotIndex]
-        task.wait(1)
-        loadingDotIndex = (loadingDotIndex % #loadingDotStates) + 1
-    end
-end)
-
-local loadingFirstPhase = TweenService:Create(
-    loadingFill,
-    TweenInfo.new(3, Enum.EasingStyle.Linear, Enum.EasingDirection.Out),
-    {Size = UDim2.fromScale(0.40, 1)}
-)
-loadingFirstPhase:Play()
-loadingFirstPhase.Completed:Wait()
-
-local loadingFinalPhase = TweenService:Create(
-    loadingFill,
-    TweenInfo.new(1, Enum.EasingStyle.Linear, Enum.EasingDirection.Out),
-    {Size = UDim2.fromScale(1, 1)}
-)
-loadingFinalPhase:Play()
-loadingFinalPhase.Completed:Wait()
-loadingAnimationFinished = true
+for i = 1, 24 do
+    loadingText.Text = "Loading" .. string.rep(".", (i - 1) % 4)
+    loadingFill.Size = UDim2.fromScale(i / 24, 1)
+    task.wait(0.075)
+end
 
 isOwner = LocalPlayer.UserId == OWNER_USER_ID
 displayName = LocalPlayer.Name == "xSaIvation" and "Yifan" or LocalPlayer.Name
@@ -2687,7 +2663,7 @@ panel.Size = UDim2.fromOffset(860, 560)
 panel.AnchorPoint = Vector2.new(0.5, 0.5)
 panel.Position = UDim2.fromScale(0.5, 0.5)
 panel.BackgroundColor3 = SPX_BG
-panel.BackgroundTransparency = 0.38
+panel.BackgroundTransparency = 0.30
 panel.BorderSizePixel = 0
 panel.Parent = spxGui
 panel.Active = true
@@ -2711,7 +2687,7 @@ glassTintLayer = Instance.new("Frame")
 glassTintLayer.Name = "GlassTintLayer"
 glassTintLayer.Size = UDim2.fromScale(1, 1)
 glassTintLayer.BackgroundColor3 = Color3.fromRGB(112, 82, 158)
-glassTintLayer.BackgroundTransparency = 0.88
+glassTintLayer.BackgroundTransparency = 0.90
 glassTintLayer.BorderSizePixel = 0
 glassTintLayer.Active = false
 glassTintLayer.ZIndex = panel.ZIndex
@@ -2731,7 +2707,7 @@ glassTopReflection.Name = "GlassTopReflection"
 glassTopReflection.Position = UDim2.fromOffset(3, 1)
 glassTopReflection.Size = UDim2.new(1, -6, 0, 2)
 glassTopReflection.BackgroundColor3 = Color3.fromRGB(222, 205, 255)
-glassTopReflection.BackgroundTransparency = 0.76
+glassTopReflection.BackgroundTransparency = 0.82
 glassTopReflection.BorderSizePixel = 0
 glassTopReflection.Active = false
 glassTopReflection.ZIndex = panel.ZIndex
@@ -3588,19 +3564,10 @@ function addValueSlider(pageName, labelText, minimum, maximum, step, initialValu
     Instance.new("UICorner", bar).CornerRadius = UDim.new(1, 0)
     local fill = Instance.new("Frame")
     fill.Size = UDim2.fromScale(0, 1)
-    fill.BackgroundColor3 = primaryThemeColor or SPX_ACCENT
+    fill.BackgroundColor3 = accentRole == "secondary" and Color3.fromRGB(75, 185, 195) or SPX_ACCENT
     fill.BorderSizePixel = 0
     fill.Parent = bar
-    local fillGradient = Instance.new("UIGradient")
-    fillGradient.Name = "ThemeSliderGradient"
-    fillGradient.Rotation = 0
-    fillGradient.Color = ColorSequence.new({
-        ColorSequenceKeypoint.new(0, primaryThemeColor or SPX_ACCENT),
-        ColorSequenceKeypoint.new(0.52, mixColor(primaryThemeColor or SPX_ACCENT, secondaryThemeColor or SPX_ACCENT, 0.5)),
-        ColorSequenceKeypoint.new(1, secondaryThemeColor or SPX_ACCENT)
-    })
-    fillGradient.Parent = fill
-    table.insert(themeSliderFills, {object = fill, gradient = fillGradient, role = accentRole or "primary"})
+    table.insert(themeSliderFills, {object = fill, role = accentRole or "primary"})
     Instance.new("UICorner", fill).CornerRadius = UDim.new(1, 0)
     -- Use a generous invisible hit target so the 6px visual track remains
     -- easy to grab on touchscreens without changing its appearance.
@@ -4114,15 +4081,7 @@ function applyThemeColors()
     end
     for _, entry in ipairs(themeSliderFills) do
         if entry.object and entry.object.Parent then
-            entry.object.BackgroundColor3 = primaryThemeColor
-            local gradient = entry.gradient or entry.object:FindFirstChild("ThemeSliderGradient")
-            if gradient then
-                gradient.Color = ColorSequence.new({
-                    ColorSequenceKeypoint.new(0, primaryThemeColor),
-                    ColorSequenceKeypoint.new(0.52, mixColor(primaryThemeColor, secondaryThemeColor, 0.5)),
-                    ColorSequenceKeypoint.new(1, secondaryThemeColor)
-                })
-            end
+            entry.object.BackgroundColor3 = entry.role == "secondary" and secondaryThemeColor or primaryThemeColor
         end
     end
     if primaryPreview then primaryPreview.BackgroundColor3 = primaryThemeColor end
@@ -4132,33 +4091,19 @@ function applyThemeColors()
 end
 
 function applyGlassSettings()
-    local primaryGlass = primaryThemeColor or SPX_ACCENT
-    local secondaryGlass = secondaryThemeColor or primaryGlass
-    local blendedGlassAccent = mixColor(primaryGlass, secondaryGlass, 0.36)
-    panel.BackgroundColor3 = mixColor(Color3.fromRGB(17, 15, 24), primaryGlass, 0.18)
-    panelGradient.Color = ColorSequence.new({
-        ColorSequenceKeypoint.new(0, mixColor(Color3.fromRGB(39, 29, 55), primaryGlass, 0.24)),
-        ColorSequenceKeypoint.new(0.56, mixColor(Color3.fromRGB(25, 22, 35), blendedGlassAccent, 0.16)),
-        ColorSequenceKeypoint.new(1, mixColor(Color3.fromRGB(12, 13, 22), secondaryGlass, 0.14))
-    })
-    panelGradient.Rotation = 24
-    sidebar.BackgroundColor3 = mixColor(Color3.fromRGB(23, 19, 32), secondaryGlass, 0.18)
-    topBar.BackgroundColor3 = mixColor(SPX_PANEL, blendedGlassAccent, 0.14)
-    panel.BackgroundTransparency = math.clamp(glassTransparency + 0.10, 0.10, 0.86)
+    panel.BackgroundColor3 = mixColor(Color3.fromRGB(17, 15, 24), primaryThemeColor or SPX_ACCENT, 0.16)
+    sidebar.BackgroundColor3 = mixColor(Color3.fromRGB(23, 19, 32), secondaryThemeColor or SPX_ACCENT, 0.12)
+    topBar.BackgroundColor3 = mixColor(SPX_PANEL, primaryThemeColor or SPX_ACCENT, 0.12)
+    panel.BackgroundTransparency = math.clamp(glassTransparency + 0.04, 0.05, 0.82)
     if glassTintLayer then
-        glassTintLayer.BackgroundColor3 = blendedGlassAccent
-        glassTintLayer.BackgroundTransparency = math.clamp(0.92 - glassBorderOpacity * 0.07, 0.80, 0.95)
-        glassTintGradient.Color = ColorSequence.new({
-            ColorSequenceKeypoint.new(0, primaryGlass),
-            ColorSequenceKeypoint.new(0.55, blendedGlassAccent),
-            ColorSequenceKeypoint.new(1, secondaryGlass)
-        })
+        glassTintLayer.BackgroundColor3 = mixColor(Color3.fromRGB(80, 58, 120), primaryThemeColor or SPX_ACCENT, 0.24)
+        glassTintLayer.BackgroundTransparency = math.clamp(0.94 - glassBorderOpacity * 0.08, 0.82, 0.96)
     end
     if glassTopReflection then
         glassTopReflection.BackgroundTransparency = math.clamp(0.92 - glassBorderOpacity * 0.18, 0.68, 0.94)
     end
-    sidebar.BackgroundTransparency = math.clamp(glassTransparency + 0.11, 0.08, 0.94)
-    topBar.BackgroundTransparency = math.clamp(glassTransparency + 0.09, 0.08, 0.94)
+    sidebar.BackgroundTransparency = math.clamp(glassTransparency + 0.05, 0, 0.9)
+    topBar.BackgroundTransparency = math.clamp(glassTransparency + 0.03, 0, 0.9)
     panelOutline.Transparency = math.clamp(1 - glassBorderOpacity, 0.28, 0.92)
     panelOutline.Thickness = 1.15
     floatingStroke.Transparency = 1 - glassBorderOpacity
@@ -4172,7 +4117,7 @@ function applyGlassSettings()
             edge.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
             edge.Parent = surface
         end
-        edge.Color = mixColor(primaryThemeColor or SPX_ACCENT, secondaryThemeColor or SPX_ACCENT, 0.30)
+        edge.Color = mixColor(Color3.fromRGB(205, 190, 245), primaryThemeColor or SPX_ACCENT, 0.28)
         edge.Thickness = 0.8
         edge.Transparency = math.clamp(1 - glassBorderOpacity * 0.72, 0.48, 0.92)
 
@@ -4200,8 +4145,8 @@ function applyGlassSettings()
     for _, card in ipairs(glassCardFrames) do
         if card and card.Parent then
             if card:GetAttribute("SyncwareSettingsAction") then
-                card.BackgroundColor3 = mixColor(Color3.fromRGB(25, 23, 34), primaryThemeColor or SPX_ACCENT, 0.06)
-                card.BackgroundTransparency = math.clamp(glassTransparency + 0.18, 0.30, 0.62)
+                card.BackgroundColor3 = mixColor(Color3.fromRGB(72, 59, 91), primaryThemeColor or SPX_ACCENT, 0.24)
+                card.BackgroundTransparency = math.clamp(glassTransparency - 0.12, 0.08, 0.28)
             elseif card:GetAttribute("SyncwareSkinAction") then
                 card.BackgroundColor3 = mixColor(Color3.fromRGB(57, 48, 73), primaryThemeColor or SPX_ACCENT, 0.18)
                 card.BackgroundTransparency = math.clamp(glassTransparency - 0.06, 0.10, 0.32)
@@ -4436,11 +4381,9 @@ function addActionButton(pageName, label, callback, danger)
     local b = Instance.new("TextButton")
     b.Size = UDim2.new(1, -4, 0, 39)
     b.BackgroundColor3 = danger and Color3.fromRGB(105, 43, 60)
-        or (pageName == "Settings" and mixColor(Color3.fromRGB(25, 23, 34), SPX_ACCENT, 0.06)
+        or (pageName == "Settings" and mixColor(Color3.fromRGB(72, 59, 91), SPX_ACCENT, 0.24)
         or mixColor(SPX_CARD, SPX_ACCENT, 0.08))
-    b.BackgroundTransparency = pageName == "Settings"
-        and math.clamp(glassTransparency + 0.18, 0.30, 0.62)
-        or glassTransparency
+    b.BackgroundTransparency = pageName == "Settings" and 0.10 or glassTransparency
     if pageName == "Settings" then
         b:SetAttribute("SyncwareSettingsAction", true)
     elseif pageName == "Gun Skins" or pageName == "Knife Skins" then
@@ -4458,8 +4401,8 @@ function addActionButton(pageName, label, callback, danger)
     Instance.new("UICorner", b).CornerRadius = UDim.new(0, 8)
     if pageName == "Settings" then
         local edge = Instance.new("UIStroke")
-        edge.Color = mixColor(primaryThemeColor or SPX_ACCENT, secondaryThemeColor or SPX_ACCENT, 0.34)
-        edge.Transparency = 0.56
+        edge.Color = Color3.fromRGB(190, 165, 235)
+        edge.Transparency = 0.38
         edge.Thickness = 0.9
         edge.Parent = b
     end
