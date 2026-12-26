@@ -3493,7 +3493,14 @@ function addToggle(pageName, key, label, description, previewColor)
                 end
             end
         elseif key == "DefaultInspection" then
-            if type(applyDefaultInspectionSetting) == "function" then
+            if type(applyMythicInspectionFxSetting) == "function" then
+                task.defer(function()
+                    pcall(applyMythicInspectionFxSetting)
+                    if type(applyDefaultInspectionSetting) == "function" then
+                        pcall(applyDefaultInspectionSetting)
+                    end
+                end)
+            elseif type(applyDefaultInspectionSetting) == "function" then
                 task.defer(function()
                     pcall(applyDefaultInspectionSetting)
                 end)
@@ -4882,7 +4889,49 @@ GUN_SKIN_TESTS = {
 -- only the template AnimationId. An already-loaded viewmodel may need to be
 -- re-equipped/rebuilt before its cached inspection track reflects the change.
 mythicInspectOriginalIds = setmetatable({}, {__mode = "k"})
+
+-- PistolSkinFx contains the Mythic skin effect modules. Wrap only its
+-- fireInspect handler so the Mythic-specific inspect callbacks are skipped
+-- while Default Inspection is enabled. Other effect callbacks (shoot/reload)
+-- are left untouched, and turning the toggle off restores normal behavior.
+mythicPistolSkinFxOriginalNew = nil
+function applyMythicInspectionFxSetting()
+    local ok, result = pcall(function()
+        local replicatedStorage = game:GetService("ReplicatedStorage")
+        local fxModule = replicatedStorage:FindFirstChild("PistolSkinFx")
+        if not fxModule or not fxModule:IsA("ModuleScript") then
+            return false
+        end
+        local fxApi = require(fxModule)
+        if type(fxApi) ~= "table" or type(fxApi.new) ~= "function" then
+            return false
+        end
+        if mythicPistolSkinFxOriginalNew then
+            return true
+        end
+
+        local originalNew = fxApi.new
+        mythicPistolSkinFxOriginalNew = originalNew
+        fxApi.new = function(...)
+            local handler = originalNew(...)
+            if type(handler) == "table" and type(handler.fireInspect) == "function" then
+                local originalFireInspect = handler.fireInspect
+                handler.fireInspect = function(self, ...)
+                    if enabled.DefaultInspection then
+                        return
+                    end
+                    return originalFireInspect(self, ...)
+                end
+            end
+            return handler
+        end
+        return true
+    end)
+    return ok and result == true
+end
+
 function applyDefaultInspectionSetting()
+    pcall(applyMythicInspectionFxSetting)
     local ok, changed = pcall(function()
         local replicatedStorage = game:GetService("ReplicatedStorage")
         local blaster = replicatedStorage:FindFirstChild("Blaster")
@@ -5058,6 +5107,14 @@ function resetGunSkin()
 end
 
 addSection("Gun Skins", "Gun Skins", "Catalog pistol finishes, including Mythic skins. Changes are local to your client.")
+
+addSection("Gun Skins", "Inspection", "Cosmetic inspection animation override for Mythic pistols.")
+addToggle("Gun Skins", "DefaultInspection", "Default Inspection", "Uses the shared inspect animation. Re-equip the pistol if its viewmodel is already loaded.")
+if enabled.DefaultInspection then
+    task.defer(function()
+        pcall(applyDefaultInspectionSetting)
+    end)
+end
 skinStatusLabel = Instance.new("TextLabel")
 skinStatusLabel.Name = "SkinChangerStatus"
 skinStatusLabel.Size = UDim2.new(1, -4, 0, 38)
@@ -5123,13 +5180,6 @@ end
 updateSkinStatus()
 updateSkinButtonStates()
 
-addSection("Gun Skins", "Inspection", "Cosmetic inspection animation override for Mythic pistols.")
-addToggle("Gun Skins", "DefaultInspection", "Default Inspection", "Uses the shared inspect animation. Re-equip the pistol if its viewmodel is already loaded.")
-if enabled.DefaultInspection then
-    task.defer(function()
-        pcall(applyDefaultInspectionSetting)
-    end)
-end
 
 --==================================================
 -- LOCAL FISTS / KNIFE SKIN PREVIEW
