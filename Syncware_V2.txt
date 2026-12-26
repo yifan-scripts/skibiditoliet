@@ -5049,10 +5049,11 @@ VAULTED_GUN_SKIN_IDS = {
     Frosty = true,
 }
 LEVEL_ROAD_GUN_SKIN_IDS = {
-    Learner = true, Blacktop = true, HotRod = true, NightDrive = true,
-    FullTank = true, BigRig = true, Dragster = true, Vacancy = true,
-    GrandTourer = true, Kustom = true, Chrome = true, Patrol = true,
-    Rally = true, FinishLine = true,
+    LastExit = true, Headlights = true, FinishLine = true, Rally = true,
+    Patrol = true, Chrome = true, Kustom = true, GrandTourer = true,
+    Vacancy = true, Dragster = true, BigRig = true, FullTank = true,
+    NightDrive = true, HotRod = true, Taxi = true, Exit = true,
+    TrafficCone = true, Blacktop = true, Learner = true,
 }
 REGULAR_GUN_SKIN_ORDER = {}
 VAULTED_GUN_SKIN_ORDER = {}
@@ -5211,25 +5212,27 @@ end
 -- Level Road finishes are presented in the exact progression order requested.
 -- Catalog IDs retain the game's spelling while the display labels follow the requested names.
 LEVEL_ROAD_GUN_SKINS = {
-    {"Learner", "Learner"},
-    {"Blacktop", "Blacktop"},
-    {"HotRod", "Hot Rod"},
-    {"NightDrive", "Night Drive"},
-    {"FullTank", "Full Tank"},
-    {"BigRig", "Big Rig"},
-    {"Dragster", "Draster"},
-    {"Vacancy", "Vanacy"},
-    {"GrandTourer", "Grand Tourer"},
-    {"Kustom", "Kustom"},
-    {"Chrome", "Chrome"},
-    {"Patrol", "Patrol"},
-    {"Rally", "Rally"},
+    {"LastExit", "Last Exit"},
+    {"Headlights", "Headlight"},
     {"FinishLine", "Finish Line"},
+    {"Rally", "Rally"},
+    {"Patrol", "Patrol"},
+    {"Chrome", "Chrome"},
+    {"Kustom", "Kustom"},
+    {"GrandTourer", "Grand Tourer"},
+    {"Vacancy", "Vacancy"},
+    {"Dragster", "Dragster"},
+    {"BigRig", "Big Rig"},
+    {"FullTank", "Full Tank"},
+    {"NightDrive", "Night Drive"},
+    {"HotRod", "Hot Rod"},
+    {"Taxi", "Taxi"},
+    {"Exit", "Exit"},
+    {"TrafficCone", "Traffic Cone"},
+    {"Blacktop", "Blacktop"},
+    {"Learner", "Learner"},
 }
-sortSkinListByRarity(LEVEL_ROAD_GUN_SKINS, function(entry)
-    return GUN_SKIN_TESTS[entry[1]] and GUN_SKIN_TESTS[entry[1]].rarity
-end)
-addSection("Gun Skins", "Level Road", "Level Road finishes sorted from Mythic down to Common.")
+addSection("Gun Skins", "Level Road", "Level Road finishes in the requested progression order.")
 for _, entry in ipairs(LEVEL_ROAD_GUN_SKINS) do
     local skinId = entry[1]
     local displayLabel = entry[2]
@@ -5322,6 +5325,16 @@ do
     sortSkinListByRarity(FISTS_SKIN_ITEMS, function(item)
         return item.rarity
     end)
+    local LEVEL_ROAD_FISTS_SKIN_ORDER = {
+        {"BioClaws", "Bio Claw"},
+        {"IonKnife", "Ion Knife"},
+        {"Kunai", "Kunai"},
+        {"BrokenFlashlight", "Broken Flashlight"},
+    }
+    local LEVEL_ROAD_FISTS_SKIN_IDS = {}
+    for _, entry in ipairs(LEVEL_ROAD_FISTS_SKIN_ORDER) do
+        LEVEL_ROAD_FISTS_SKIN_IDS[entry[1]] = true
+    end
 
     local currentFistsSkin = LocalPlayer:GetAttribute("FistsSkin")
     if settingStore.FistsSkin == "Reset" then
@@ -5402,8 +5415,19 @@ do
 
     addActionButton("Knife Skins", "Reset to Original Fists Skin", resetFistsSkin, true)
     for _, item in ipairs(FISTS_SKIN_ITEMS) do
-        if not item.exclusive then
+        if not item.exclusive and not LEVEL_ROAD_FISTS_SKIN_IDS[item.id] then
             local button = addActionButton("Knife Skins", item.label .. " • " .. item.rarity, function()
+                selectFistsSkin(item.id)
+            end)
+            FISTS_SKIN_BUTTONS[item.id] = button
+        end
+    end
+
+    addSection("Knife Skins", "Level Road", "Level Road knife finishes in the requested progression order.")
+    for _, entry in ipairs(LEVEL_ROAD_FISTS_SKIN_ORDER) do
+        local item = FISTS_SKIN_BY_ID[entry[1]]
+        if item and not item.exclusive then
+            local button = addActionButton("Knife Skins", entry[2] .. " • " .. item.rarity, function()
                 selectFistsSkin(item.id)
             end)
             FISTS_SKIN_BUTTONS[item.id] = button
