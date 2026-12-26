@@ -278,6 +278,8 @@ main.BackgroundColor3 = Color3.fromRGB(23, 23, 29)
 main.BorderSizePixel = 0
 main.Active = true
 main.Parent = gui
+-- Keep the main panel completely hidden while the post-load intro plays.
+main.Visible = false
 
 Instance.new("UICorner", main).CornerRadius = UDim.new(0, 10)
 
@@ -6501,6 +6503,7 @@ end)
 
 --==================================================
 -- POST-LOAD INTRO ANIMATION (VISUAL ONLY)
+-- The main panel stays hidden until this sequence fully exits.
 --==================================================
 do
     local introGui = Instance.new("ScreenGui")
@@ -6514,78 +6517,127 @@ do
     local shade = Instance.new("Frame")
     shade.Name = "IntroShade"
     shade.Size = UDim2.fromScale(1, 1)
-    shade.BackgroundColor3 = Color3.fromRGB(7, 6, 12)
+    shade.BackgroundColor3 = Color3.fromRGB(5, 4, 10)
     shade.BackgroundTransparency = 1
     shade.BorderSizePixel = 0
-    shade.Active = false
     shade.Parent = introGui
 
     local card = Instance.new("Frame")
     card.Name = "IntroCard"
     card.AnchorPoint = Vector2.new(0.5, 0.5)
-    card.Position = UDim2.fromScale(0.5, 0.54)
-    card.Size = UDim2.fromOffset(360, 176)
-    card.BackgroundColor3 = Color3.fromRGB(20, 17, 29)
+    card.Position = UDim2.fromScale(0.5, 0.56)
+    card.Size = UDim2.fromOffset(390, 206)
+    card.BackgroundColor3 = Color3.fromRGB(19, 16, 29)
     card.BackgroundTransparency = 1
     card.BorderSizePixel = 0
     card.Parent = introGui
-    Instance.new("UICorner", card).CornerRadius = UDim.new(0, 18)
+    Instance.new("UICorner", card).CornerRadius = UDim.new(0, 20)
+
+    local cardScale = Instance.new("UIScale")
+    cardScale.Scale = 0.9
+    cardScale.Parent = card
 
     local cardStroke = Instance.new("UIStroke")
-    cardStroke.Color = Color3.fromRGB(155, 112, 245)
-    cardStroke.Thickness = 1.35
+    cardStroke.Color = Color3.fromRGB(153, 111, 255)
+    cardStroke.Thickness = 1.25
     cardStroke.Transparency = 1
     cardStroke.Parent = card
 
     local cardGradient = Instance.new("UIGradient")
-    cardGradient.Rotation = 18
+    cardGradient.Rotation = 22
     cardGradient.Color = ColorSequence.new({
-        ColorSequenceKeypoint.new(0, Color3.fromRGB(34, 25, 49)),
-        ColorSequenceKeypoint.new(0.55, Color3.fromRGB(22, 19, 33)),
-        ColorSequenceKeypoint.new(1, Color3.fromRGB(16, 22, 34))
+        ColorSequenceKeypoint.new(0, Color3.fromRGB(39, 27, 57)),
+        ColorSequenceKeypoint.new(0.52, Color3.fromRGB(22, 19, 34)),
+        ColorSequenceKeypoint.new(1, Color3.fromRGB(14, 22, 35))
     })
     cardGradient.Parent = card
 
+    local topLine = Instance.new("Frame")
+    topLine.Position = UDim2.fromOffset(20, 0)
+    topLine.Size = UDim2.new(1, -40, 0, 2)
+    topLine.BackgroundColor3 = Color3.fromRGB(171, 130, 255)
+    topLine.BackgroundTransparency = 1
+    topLine.BorderSizePixel = 0
+    topLine.Parent = card
+    Instance.new("UICorner", topLine).CornerRadius = UDim.new(1, 0)
+
+    local emblem = Instance.new("Frame")
+    emblem.Position = UDim2.fromOffset(25, 26)
+    emblem.Size = UDim2.fromOffset(42, 42)
+    emblem.BackgroundColor3 = Color3.fromRGB(117, 79, 190)
+    emblem.BackgroundTransparency = 1
+    emblem.BorderSizePixel = 0
+    emblem.Parent = card
+    Instance.new("UICorner", emblem).CornerRadius = UDim.new(0, 13)
+
+    local emblemStroke = Instance.new("UIStroke")
+    emblemStroke.Color = Color3.fromRGB(194, 164, 255)
+    emblemStroke.Transparency = 1
+    emblemStroke.Thickness = 1
+    emblemStroke.Parent = emblem
+
+    local emblemText = Instance.new("TextLabel")
+    emblemText.BackgroundTransparency = 1
+    emblemText.Size = UDim2.fromScale(1, 1)
+    emblemText.Font = Enum.Font.GothamBlack
+    emblemText.Text = "S"
+    emblemText.TextColor3 = Color3.fromRGB(255, 250, 255)
+    emblemText.TextSize = 23
+    emblemText.TextTransparency = 1
+    emblemText.Parent = emblem
+
     local overline = Instance.new("TextLabel")
     overline.BackgroundTransparency = 1
-    overline.Position = UDim2.fromOffset(24, 22)
-    overline.Size = UDim2.new(1, -48, 0, 16)
+    overline.Position = UDim2.fromOffset(80, 27)
+    overline.Size = UDim2.new(1, -105, 0, 15)
     overline.Font = Enum.Font.GothamBold
-    overline.Text = "SYNCWARE  /  V2"
-    overline.TextColor3 = Color3.fromRGB(178, 145, 244)
-    overline.TextSize = 10
+    overline.Text = "SYNCWARE  /  VERSION 02"
+    overline.TextColor3 = Color3.fromRGB(177, 146, 245)
+    overline.TextSize = 9
     overline.TextTransparency = 1
     overline.TextXAlignment = Enum.TextXAlignment.Left
     overline.Parent = card
 
     local introTitle = Instance.new("TextLabel")
     introTitle.BackgroundTransparency = 1
-    introTitle.Position = UDim2.fromOffset(22, 48)
-    introTitle.Size = UDim2.new(1, -44, 0, 40)
+    introTitle.Position = UDim2.fromOffset(79, 46)
+    introTitle.Size = UDim2.new(1, -104, 0, 31)
     introTitle.Font = Enum.Font.GothamBold
     introTitle.Text = "Welcome, " .. tostring(displayName)
-    introTitle.TextColor3 = Color3.fromRGB(248, 245, 255)
-    introTitle.TextSize = 25
+    introTitle.TextColor3 = Color3.fromRGB(250, 247, 255)
+    introTitle.TextSize = 22
     introTitle.TextTransparency = 1
     introTitle.TextXAlignment = Enum.TextXAlignment.Left
     introTitle.Parent = card
 
     local introSubtitle = Instance.new("TextLabel")
     introSubtitle.BackgroundTransparency = 1
-    introSubtitle.Position = UDim2.fromOffset(24, 91)
-    introSubtitle.Size = UDim2.new(1, -48, 0, 22)
+    introSubtitle.Position = UDim2.fromOffset(26, 91)
+    introSubtitle.Size = UDim2.new(1, -52, 0, 20)
     introSubtitle.Font = Enum.Font.Gotham
-    introSubtitle.Text = "Your interface is ready. Make this session yours."
-    introSubtitle.TextColor3 = Color3.fromRGB(185, 176, 202)
-    introSubtitle.TextSize = 11
+    introSubtitle.Text = "Your workspace is ready. Let's get everything in place."
+    introSubtitle.TextColor3 = Color3.fromRGB(190, 181, 207)
+    introSubtitle.TextSize = 10
     introSubtitle.TextTransparency = 1
     introSubtitle.TextXAlignment = Enum.TextXAlignment.Left
     introSubtitle.Parent = card
 
+    local status = Instance.new("TextLabel")
+    status.BackgroundTransparency = 1
+    status.Position = UDim2.fromOffset(26, 128)
+    status.Size = UDim2.new(1, -52, 0, 14)
+    status.Font = Enum.Font.GothamBold
+    status.Text = "PREPARING YOUR INTERFACE"
+    status.TextColor3 = Color3.fromRGB(151, 137, 178)
+    status.TextSize = 8
+    status.TextTransparency = 1
+    status.TextXAlignment = Enum.TextXAlignment.Left
+    status.Parent = card
+
     local accentTrack = Instance.new("Frame")
-    accentTrack.Position = UDim2.fromOffset(24, 137)
-    accentTrack.Size = UDim2.new(1, -48, 0, 3)
-    accentTrack.BackgroundColor3 = Color3.fromRGB(58, 47, 75)
+    accentTrack.Position = UDim2.fromOffset(26, 151)
+    accentTrack.Size = UDim2.new(1, -52, 0, 4)
+    accentTrack.BackgroundColor3 = Color3.fromRGB(54, 44, 70)
     accentTrack.BackgroundTransparency = 1
     accentTrack.BorderSizePixel = 0
     accentTrack.Parent = card
@@ -6593,29 +6645,37 @@ do
 
     local accentFill = Instance.new("Frame")
     accentFill.Size = UDim2.fromScale(0, 1)
-    accentFill.BackgroundColor3 = Color3.fromRGB(174, 132, 255)
+    accentFill.BackgroundColor3 = Color3.fromRGB(177, 137, 255)
     accentFill.BorderSizePixel = 0
     accentFill.Parent = accentTrack
     Instance.new("UICorner", accentFill).CornerRadius = UDim.new(1, 0)
 
     local footer = Instance.new("TextLabel")
     footer.BackgroundTransparency = 1
-    footer.Position = UDim2.fromOffset(24, 148)
-    footer.Size = UDim2.new(1, -48, 0, 14)
+    footer.Position = UDim2.fromOffset(26, 168)
+    footer.Size = UDim2.new(1, -52, 0, 14)
     footer.Font = Enum.Font.GothamMedium
-    footer.Text = "SESSION INITIALIZED"
-    footer.TextColor3 = Color3.fromRGB(139, 130, 157)
+    footer.Text = "SYNCWARE V2  •  SESSION INITIALIZED"
+    footer.TextColor3 = Color3.fromRGB(133, 124, 151)
     footer.TextSize = 8
     footer.TextTransparency = 1
     footer.TextXAlignment = Enum.TextXAlignment.Left
     footer.Parent = card
 
-    local fadeIn = TweenInfo.new(0.42, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
-    TweenService:Create(shade, fadeIn, {BackgroundTransparency = 0.38}):Play()
-    TweenService:Create(card, fadeIn, {BackgroundTransparency = 0.12, Position = UDim2.fromScale(0.5, 0.5)}):Play()
-    TweenService:Create(cardStroke, fadeIn, {Transparency = 0.28}):Play()
-    for _, label in ipairs({overline, introTitle, introSubtitle, footer}) do
-        TweenService:Create(label, TweenInfo.new(0.38, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+    local fadeIn = TweenInfo.new(0.55, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
+    TweenService:Create(shade, fadeIn, {BackgroundTransparency = 0.22}):Play()
+    TweenService:Create(card, fadeIn, {
+        BackgroundTransparency = 0.08,
+        Position = UDim2.fromScale(0.5, 0.5)
+    }):Play()
+    TweenService:Create(cardScale, TweenInfo.new(0.7, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {Scale = 1}):Play()
+    TweenService:Create(cardStroke, fadeIn, {Transparency = 0.24}):Play()
+    TweenService:Create(topLine, fadeIn, {BackgroundTransparency = 0}):Play()
+    TweenService:Create(emblem, fadeIn, {BackgroundTransparency = 0.12}):Play()
+    TweenService:Create(emblemStroke, fadeIn, {Transparency = 0.38}):Play()
+
+    for _, label in ipairs({emblemText, overline, introTitle, introSubtitle, status, footer}) do
+        TweenService:Create(label, TweenInfo.new(0.48, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
             TextTransparency = 0
         }):Play()
     end
@@ -6623,26 +6683,37 @@ do
 
     local accentTween = TweenService:Create(
         accentFill,
-        TweenInfo.new(1.15, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
+        TweenInfo.new(1.45, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
         {Size = UDim2.fromScale(1, 1)}
     )
     accentTween:Play()
-    task.wait(2.15)
+    accentTween.Completed:Wait()
+    status.Text = "ALL SET  •  OPENING YOUR WORKSPACE"
+    status.TextColor3 = Color3.fromRGB(177, 230, 195)
+    task.wait(0.65)
 
-    local fadeOut = TweenInfo.new(0.36, Enum.EasingStyle.Quint, Enum.EasingDirection.In)
+    local fadeOut = TweenInfo.new(0.48, Enum.EasingStyle.Quint, Enum.EasingDirection.In)
     TweenService:Create(shade, fadeOut, {BackgroundTransparency = 1}):Play()
     TweenService:Create(card, fadeOut, {
         BackgroundTransparency = 1,
-        Position = UDim2.fromScale(0.5, 0.47)
+        Position = UDim2.fromScale(0.5, 0.46)
     }):Play()
+    TweenService:Create(cardScale, fadeOut, {Scale = 0.96}):Play()
     TweenService:Create(cardStroke, fadeOut, {Transparency = 1}):Play()
-    for _, label in ipairs({overline, introTitle, introSubtitle, footer}) do
+    TweenService:Create(topLine, fadeOut, {BackgroundTransparency = 1}):Play()
+    TweenService:Create(emblem, fadeOut, {BackgroundTransparency = 1}):Play()
+    TweenService:Create(emblemStroke, fadeOut, {Transparency = 1}):Play()
+    for _, label in ipairs({emblemText, overline, introTitle, introSubtitle, status, footer}) do
         TweenService:Create(label, fadeOut, {TextTransparency = 1}):Play()
     end
     TweenService:Create(accentTrack, fadeOut, {BackgroundTransparency = 1}):Play()
-    task.wait(0.4)
+    task.wait(0.52)
     introGui:Destroy()
 end
+
+-- Only after the intro has completely disappeared, reveal the main panel.
+panelOpen = false
+openPanel()
 
 -- Initial state and first scan.
 if activePage then pages[activePage].Visible = false end
