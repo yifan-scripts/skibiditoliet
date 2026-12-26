@@ -122,35 +122,11 @@ task.spawn(function()
     if ok then avatarImage.Image = thumbnail end
 end)
 
--- Four-second loading animation. State is stored on the script environment
--- so this section does not consume additional top-level Luau local registers.
-loadingAnimationFinished = false
-loadingDotIndex = 1
-loadingDotStates = {".", "..", "..."}
-task.spawn(function()
-    while not loadingAnimationFinished do
-        loadingText.Text = "Loading" .. loadingDotStates[loadingDotIndex]
-        task.wait(1)
-        loadingDotIndex = (loadingDotIndex % #loadingDotStates) + 1
-    end
-end)
-
-loadingFirstPhase = TweenService:Create(
-    loadingFill,
-    TweenInfo.new(3, Enum.EasingStyle.Linear, Enum.EasingDirection.Out),
-    {Size = UDim2.fromScale(0.40, 1)}
-)
-loadingFirstPhase:Play()
-loadingFirstPhase.Completed:Wait()
-
-loadingFinalPhase = TweenService:Create(
-    loadingFill,
-    TweenInfo.new(1, Enum.EasingStyle.Linear, Enum.EasingDirection.Out),
-    {Size = UDim2.fromScale(1, 1)}
-)
-loadingFinalPhase:Play()
-loadingFinalPhase.Completed:Wait()
-loadingAnimationFinished = true
+for i = 1, 24 do
+    loadingText.Text = "Loading" .. string.rep(".", (i - 1) % 4)
+    loadingFill.Size = UDim2.fromScale(i / 24, 1)
+    task.wait(0.075)
+end
 
 isOwner = LocalPlayer.UserId == OWNER_USER_ID
 displayName = LocalPlayer.Name == "xSaIvation" and "Yifan" or LocalPlayer.Name
