@@ -2997,6 +2997,7 @@ activePage = nil
 tabInfo = {
     {"Overview", "overview", "Session overview and quick status"},
     {"Players", "players", "Player ESP and suspect detection"},
+    {"Join Player", "join-player", "Find and join a player's current server"},
     {"Interaction", "interaction", "Proximity prompt utilities"},
     {"Items", "items", "Pickups and map objects"},
     {"Gun Skins", "gun-skins", "Browse and preview pistol finishes"},
@@ -3114,6 +3115,12 @@ local function drawTabIcon(parent, kind)
     elseif kind == "players" then
         iconCircle(parent, 3, 3, 7, 7, 1.5); iconCircle(parent, 12, 4, 6, 6, 1.5)
         iconBox(parent, 1, 12, 12, 7, 4); iconBox(parent, 12, 13, 9, 6, 4)
+    elseif kind == "join-player" then
+        iconCircle(parent, 2, 4, 7, 7, 1.5)
+        iconBox(parent, 1, 13, 9, 7, 3)
+        iconSegment(parent, 12, 12, 21, 12, 1.8)
+        iconSegment(parent, 17, 8, 21, 12, 1.8)
+        iconSegment(parent, 17, 16, 21, 12, 1.8)
     elseif kind == "skin" then
         -- Shirt silhouette with sleeves and a small collar.
         iconPath(parent, {{7, 3}, {4, 5}, {2, 10}, {6, 12}, {8, 9},
@@ -3185,7 +3192,7 @@ local function drawTabIcon(parent, kind)
 end
 
 local navCategoryByName = {
-    Overview = "GENERAL", Players = "GENERAL", Admin = "GENERAL",
+    Overview = "GENERAL", Players = "GENERAL", ["Join Player"] = "GENERAL", Admin = "GENERAL",
     Interaction = "GENERAL", Items = "GENERAL",
     ["Gun Skins"] = "SKIN CHANGER", ["Knife Skins"] = "SKIN CHANGER",
     World = "WORLD", Stands = "WORLD", Vaults = "WORLD",
@@ -5381,10 +5388,13 @@ function beginTeleport(button, actionLabel, callback)
         if not ok then
             button:SetAttribute("TeleportBusy", false)
             setTeleportButton(button, actionLabel .. " failed - retry", Color3.fromRGB(105, 48, 58))
+            if joinPlayerButton and button == joinPlayerButton and joinPlayerStatus and joinPlayerStatus.Parent then
+                joinPlayerStatus.Text = tostring(err)
+            end
             warn("[Syncware V2] " .. actionLabel .. " failed: " .. tostring(err))
             task.delay(3, function()
                 if button.Parent and not button:GetAttribute("TeleportBusy") then
-                    setTeleportButton(button, actionLabel, SPX_CARD)
+                    setTeleportButton(button, button == joinPlayerButton and "Join Player" or actionLabel, SPX_CARD)
                 end
             end)
         end
@@ -5551,18 +5561,164 @@ TeleportService.TeleportInitFailed:Connect(function(player, result, message)
         activeServerHopButton = nil
         serverHopCandidateQueue = nil
     end
-    for _, button in ipairs({serverHopButton, rejoinButton}) do
-        if button:GetAttribute("TeleportBusy") then
+    for _, button in ipairs({serverHopButton, rejoinButton, joinPlayerButton}) do
+        if button and button:GetAttribute("TeleportBusy") then
             button:SetAttribute("TeleportBusy", false)
             setTeleportButton(button, "Teleport failed - retry", Color3.fromRGB(105, 48, 58))
+            if button == joinPlayerButton and joinPlayerStatus and joinPlayerStatus.Parent then
+                joinPlayerStatus.Text = "Teleport failed: " .. tostring(message or result)
+            end
             task.delay(3, function()
                 if button.Parent and not button:GetAttribute("TeleportBusy") then
-                    setTeleportButton(button, button == serverHopButton and "Server Hop (NA Preferred)" or "Rejoin Current Server", SPX_CARD)
+                    local resetLabel = button == serverHopButton and "Server Hop (NA Preferred)"
+                        or (button == rejoinButton and "Rejoin Current Server" or "Join Player")
+                    setTeleportButton(button, resetLabel, SPX_CARD)
                 end
             end)
         end
     end
     warn("[Syncware V2] Teleport failed: " .. tostring(message or result))
+end)
+
+--==================================================
+-- JOIN PLAYER
+--==================================================
+addSection("Join Player", "Join a Roblox player", "Enter a username or numeric UserID. The target must be in a joinable experience.")
+joinPlayerInputCard = Instance.new("Frame")
+joinPlayerInputCard.Size = UDim2.new(1, -4, 0, 54)
+joinPlayerInputCard.BackgroundColor3 = SPX_CARD
+joinPlayerInputCard.BackgroundTransparency = glassTransparency
+joinPlayerInputCard.BorderSizePixel = 0
+joinPlayerInputCard.Parent = pages["Join Player"]
+table.insert(glassCardFrames, joinPlayerInputCard)
+Instance.new("UICorner", joinPlayerInputCard).CornerRadius = UDim.new(0, 9)
+joinPlayerInput = Instance.new("TextBox")
+joinPlayerInput.Name = "JoinPlayerInput"
+joinPlayerInput.Position = UDim2.fromOffset(12, 8)
+joinPlayerInput.Size = UDim2.new(1, -24, 0, 38)
+joinPlayerInput.BackgroundColor3 = mixColor(SPX_PANEL, SPX_ACCENT, 0.08)
+joinPlayerInput.BackgroundTransparency = 0.12
+joinPlayerInput.BorderSizePixel = 0
+joinPlayerInput.ClearTextOnFocus = false
+joinPlayerInput.Font = Enum.Font.Gotham
+joinPlayerInput.PlaceholderText = "Username or UserID"
+joinPlayerInput.PlaceholderColor3 = SPX_MUTED
+joinPlayerInput.Text = ""
+joinPlayerInput.TextColor3 = SPX_TEXT
+joinPlayerInput.TextSize = 12
+joinPlayerInput.TextXAlignment = Enum.TextXAlignment.Left
+joinPlayerInput.Parent = joinPlayerInputCard
+Instance.new("UICorner", joinPlayerInput).CornerRadius = UDim.new(0, 7)
+joinPlayerInputPadding = Instance.new("UIPadding")
+joinPlayerInputPadding.PaddingLeft = UDim.new(0, 10)
+joinPlayerInputPadding.PaddingRight = UDim.new(0, 10)
+joinPlayerInputPadding.Parent = joinPlayerInput
+joinPlayerStatus = Instance.new("TextLabel")
+joinPlayerStatus.Name = "JoinPlayerStatus"
+joinPlayerStatus.Size = UDim2.new(1, -8, 0, 34)
+joinPlayerStatus.BackgroundTransparency = 1
+joinPlayerStatus.Font = Enum.Font.Gotham
+joinPlayerStatus.Text = "Ready. Chat command: ;join username or ;join UserID"
+joinPlayerStatus.TextColor3 = SPX_MUTED
+joinPlayerStatus.TextSize = 10
+joinPlayerStatus.TextWrapped = true
+joinPlayerStatus.TextXAlignment = Enum.TextXAlignment.Left
+joinPlayerStatus.Parent = pages["Join Player"]
+
+function getRobloxRequestFunction()
+    if type(request) == "function" then return request end
+    if type(http_request) == "function" then return http_request end
+    if type(syn) == "table" and type(syn.request) == "function" then return syn.request end
+    if type(http) == "table" and type(http.request) == "function" then return http.request end
+    error("This executor does not expose an HTTP request function needed for Roblox account lookup.")
+end
+
+function robloxApiRequest(method, url, body)
+    local requestFunction = getRobloxRequestFunction()
+    local response = requestFunction({
+        Url = url,
+        Method = method,
+        Headers = { ["Content-Type"] = "application/json", ["Accept"] = "application/json" },
+        Body = body and HttpService:JSONEncode(body) or nil,
+    })
+    if type(response) ~= "table" then error("Roblox API returned an invalid response.") end
+    local statusCode = tonumber(response.StatusCode or response.Status or 200)
+    local responseBody = response.Body
+    if type(responseBody) ~= "string" or responseBody == "" then
+        error("Roblox API returned an empty response.")
+    end
+    if statusCode and (statusCode < 200 or statusCode >= 300) then
+        error("Roblox API request failed (HTTP " .. tostring(statusCode) .. ").")
+    end
+    local decodedOk, decoded = pcall(function() return HttpService:JSONDecode(responseBody) end)
+    if not decodedOk or type(decoded) ~= "table" then
+        error("Roblox API returned unreadable data.")
+    end
+    return decoded
+end
+
+function resolveRobloxUserId(inputText)
+    local query = tostring(inputText or ""):gsub("^%s+", ""):gsub("%s+$", "")
+    if query == "" then error("Enter a Roblox username or UserID.") end
+    if #query > 40 then error("That username or UserID is too long.") end
+
+    if query:match("^%d+$") then
+        local userId = tonumber(query)
+        if not userId or userId < 1 or userId > 9007199254740991 then
+            error("That UserID is invalid.")
+        end
+        local userData = robloxApiRequest("GET", "https://users.roblox.com/v1/users/" .. tostring(userId))
+        if not userData.id then error("Roblox couldn't find that UserID.") end
+        return tonumber(userData.id), tostring(userData.name or userData.displayName or userId)
+    end
+
+    local result = robloxApiRequest("POST", "https://users.roblox.com/v1/usernames/users", {
+        usernames = {query},
+        excludeBannedUsers = true,
+    })
+    local match = result.data and result.data[1]
+    if not match or not match.id then error("No Roblox account was found for '" .. query .. "'.") end
+    return tonumber(match.id), tostring(match.name or query)
+end
+
+function joinRobloxPlayer(inputText)
+    local userId, resolvedName = resolveRobloxUserId(inputText)
+    if joinPlayerStatus and joinPlayerStatus.Parent then
+        joinPlayerStatus.Text = "Found @" .. resolvedName .. ". Checking their presence..."
+    end
+    local presence = robloxApiRequest("POST", "https://presence.roblox.com/v1/presence/users", {
+        userIds = {userId},
+    })
+    local entry = presence.userPresences and presence.userPresences[1]
+    if not entry then error("Roblox didn't return presence information for @" .. resolvedName .. ".") end
+    if tonumber(entry.userPresenceType) ~= 2 then
+        error("@" .. resolvedName .. " is not currently in a joinable game.")
+    end
+    local targetPlaceId = tonumber(entry.placeId)
+    local targetJobId = entry.gameId
+    if not targetPlaceId or type(targetJobId) ~= "string" or targetJobId == "" then
+        error("Roblox did not provide a joinable server for @" .. resolvedName .. ". Their privacy settings or server type may prevent joining.")
+    end
+    if targetPlaceId == game.PlaceId and targetJobId == game.JobId then
+        if joinPlayerStatus and joinPlayerStatus.Parent then
+            joinPlayerStatus.Text = "You're already in the same server as @" .. resolvedName .. "."
+        end
+        if joinPlayerButton then
+            joinPlayerButton:SetAttribute("TeleportBusy", false)
+            setTeleportButton(joinPlayerButton, "Join Player", SPX_CARD)
+        end
+        return
+    end
+    if joinPlayerStatus and joinPlayerStatus.Parent then
+        joinPlayerStatus.Text = "Attempting to join @" .. resolvedName .. "..."
+    end
+    TeleportService:TeleportToPlaceInstance(targetPlaceId, targetJobId, LocalPlayer)
+end
+
+joinPlayerButton = addActionButton("Join Player", "Join Player", function()
+    beginTeleport(joinPlayerButton, "Joining player", function()
+        joinRobloxPlayer(joinPlayerInput.Text)
+    end)
 end)
 
 --==================================================
@@ -5576,21 +5732,37 @@ lastChatCommandAt = 0
 
 function handleSyncwareChatMessage(messageText)
     if type(messageText) ~= "string" then return end
-    local command = string.lower((messageText:gsub("^%s+", ""):gsub("%s+$", "")))
+    local cleaned = messageText:gsub("^%s+", ""):gsub("%s+$", "")
+    local command, argument = cleaned:match("^(%S+)%s*(.-)$")
+    command = string.lower(command or "")
+    argument = argument or ""
     if command ~= ";rejoin" and command ~= ";rj"
         and command ~= ";serverhop" and command ~= ";sh"
-        and command ~= ";reset" then
+        and command ~= ";reset" and command ~= ";join" then
         return
     end
 
+    local dedupeKey = string.lower(cleaned)
     local now = os.clock()
-    if command == lastChatCommandText and (now - lastChatCommandAt) < 0.8 then
+    if dedupeKey == lastChatCommandText and (now - lastChatCommandAt) < 0.8 then
         return
     end
-    lastChatCommandText = command
+    lastChatCommandText = dedupeKey
     lastChatCommandAt = now
 
-    if command == ";rejoin" or command == ";rj" then
+    if command == ";join" then
+        if argument == "" then
+            warn("[Syncware V2] Usage: ;join username or ;join UserID")
+            if joinPlayerStatus and joinPlayerStatus.Parent then
+                joinPlayerStatus.Text = "Usage: ;join username or ;join UserID"
+            end
+            return
+        end
+        joinPlayerInput.Text = argument
+        beginTeleport(joinPlayerButton, "Joining player", function()
+            joinRobloxPlayer(argument)
+        end)
+    elseif command == ";rejoin" or command == ";rj" then
         beginTeleport(rejoinButton, "Rejoining", function()
             TeleportService:TeleportToPlaceInstance(game.PlaceId, game.JobId, LocalPlayer)
         end)
