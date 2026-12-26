@@ -3588,8 +3588,7 @@ function addValueSlider(pageName, labelText, minimum, maximum, step, initialValu
     Instance.new("UICorner", bar).CornerRadius = UDim.new(1, 0)
     local fill = Instance.new("Frame")
     fill.Size = UDim2.fromScale(0, 1)
-    -- Keep the base white so UIGradient displays the full primary-to-secondary colors.
-    fill.BackgroundColor3 = Color3.new(1, 1, 1)
+    fill.BackgroundColor3 = primaryThemeColor or SPX_ACCENT
     fill.BorderSizePixel = 0
     fill.Parent = bar
     local fillGradient = Instance.new("UIGradient")
@@ -4115,8 +4114,7 @@ function applyThemeColors()
     end
     for _, entry in ipairs(themeSliderFills) do
         if entry.object and entry.object.Parent then
-            -- Keep the base white so UIGradient displays the full primary-to-secondary colors.
-            entry.object.BackgroundColor3 = Color3.new(1, 1, 1)
+            entry.object.BackgroundColor3 = primaryThemeColor
             local gradient = entry.gradient or entry.object:FindFirstChild("ThemeSliderGradient")
             if gradient then
                 gradient.Color = ColorSequence.new({
