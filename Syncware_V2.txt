@@ -138,6 +138,38 @@ end)
 isOwner = LocalPlayer.UserId == OWNER_USER_ID
 displayName = LocalPlayer.Name == "xSaIvation" and "Yifan" or LocalPlayer.Name
 
+-- Remember whether this account has used Syncware before.
+-- A small per-user file survives script reruns and game rejoins when the
+-- runtime provides readfile/writefile. getgenv is a session-only fallback.
+welcomeSeenFile = "SyncwareV2_WelcomeSeen_" .. tostring(LocalPlayer.UserId) .. ".txt"
+welcomeSeenBefore = false
+welcomeFlagLoaded = false
+pcall(function()
+    if type(readfile) == "function" then
+        local savedFlag = readfile(welcomeSeenFile)
+        if type(savedFlag) == "string" and savedFlag == "seen" then
+            welcomeSeenBefore = true
+        end
+        welcomeFlagLoaded = true
+    end
+end)
+if not welcomeFlagLoaded then
+    pcall(function()
+        if type(getgenv) == "function" then
+            local env = getgenv()
+            env.__SYNCWARE_V2_WELCOME_SEEN = env.__SYNCWARE_V2_WELCOME_SEEN or {}
+            welcomeSeenBefore = env.__SYNCWARE_V2_WELCOME_SEEN[tostring(LocalPlayer.UserId)] == true
+            env.__SYNCWARE_V2_WELCOME_SEEN[tostring(LocalPlayer.UserId)] = true
+        end
+    end)
+end
+if not welcomeSeenBefore and type(writefile) == "function" then
+    pcall(function()
+        writefile(welcomeSeenFile, "seen")
+    end)
+end
+welcomeGreeting = welcomeSeenBefore and "Welcome Back, " or "Welcome, "
+
 -- Animate the loading bar and percentage together: 0% -> 40% -> 100%.
 loadingPercent.Text = "0%"
 loadingFill.Size = UDim2.fromScale(0, 1)
@@ -183,7 +215,7 @@ loadingCompletePercentTween:Play()
 loadingCompleteTween.Completed:Wait()
 loadingPercentConnection:Disconnect()
 loadingPercentValue:Destroy()
-loadingText.Text = "Welcome Back, " .. tostring(displayName) .. "."
+loadingText.Text = welcomeGreeting .. tostring(displayName) .. "."
 loadingText.TextColor3 = Color3.fromRGB(225, 214, 250)
 task.wait(2.0)
 loadingText.Text = isOwner and "You're ranked as Creator/Owner" or "You're ranked as User"
@@ -6639,7 +6671,7 @@ do
     introTitle.Position = UDim2.fromOffset(79, 46)
     introTitle.Size = UDim2.new(1, -104, 0, 31)
     introTitle.Font = Enum.Font.GothamBold
-    introTitle.Text = "Welcome Back, " .. tostring(displayName) .. "."
+    introTitle.Text = welcomeGreeting .. tostring(displayName) .. "."
     introTitle.TextColor3 = Color3.fromRGB(250, 247, 255)
     introTitle.TextSize = 22
     introTitle.TextTransparency = 1
