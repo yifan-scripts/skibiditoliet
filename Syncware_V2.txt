@@ -214,7 +214,6 @@ enabled = {
     BloodNotifications = true,
 
     -- Built-in game perk control. ON preserves the game's normal behavior.
-    AimAssist = true,
 
     -- Board-only privacy controls.
     StreamMode = false,
@@ -2403,26 +2402,6 @@ for key, value in pairs(settingStore) do
     if enabled[key] ~= nil and type(value) == "boolean" then enabled[key] = value end
 end
 
--- Gate only the game's existing Aim Assist perk. The original enabled()
--- function remains responsible for verifying that the player owns the perk.
-aimAssistModuleReady = false
-do
-    local replicatedStorage = game:GetService("ReplicatedStorage")
-    local modulesFolder = replicatedStorage:FindFirstChild("Modules")
-    local aimAssistModuleScript = modulesFolder and modulesFolder:FindFirstChild("Aimbot")
-
-    if aimAssistModuleScript and aimAssistModuleScript:IsA("ModuleScript") then
-        local ok, aimAssistModule = pcall(require, aimAssistModuleScript)
-        if ok and type(aimAssistModule) == "table" and type(aimAssistModule.enabled) == "function" then
-            local originalAimAssistEnabled = aimAssistModule.enabled
-            aimAssistModule.enabled = function()
-                return enabled.AimAssist == true and originalAimAssistEnabled()
-            end
-            aimAssistModuleReady = true
-        end
-    end
-end
-
 themeSliderFills = {}
 glassCardFrames = {}
 primaryHue = type(settingStore and settingStore.PrimaryHue) == "number" and math.clamp(settingStore.PrimaryHue, 0, 1) or 0.73
@@ -3541,7 +3520,6 @@ end
 
 -- Existing feature controls.
 addSection("Combat", "Built-in perks", "Controls the game's existing perk behavior without changing its targeting rules.")
-addToggle("Combat", "AimAssist", "Aim Assist", "Uses the normal game perk when owned. Turn OFF to disable it locally.")
 
 addSection("Players", "Player appearance", "Suit colors and blackout state")
 addToggle("Players", "PlayerESP", "Player Color ESP", "Highlights player characters using their suit color.")
