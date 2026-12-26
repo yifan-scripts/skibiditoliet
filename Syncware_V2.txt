@@ -183,9 +183,12 @@ loadingCompletePercentTween:Play()
 loadingCompleteTween.Completed:Wait()
 loadingPercentConnection:Disconnect()
 loadingPercentValue:Destroy()
+loadingText.Text = "ACCOUNT RANK  •  " .. (isOwner and "CREATOR / OWNER" or "USER")
+loadingText.TextColor3 = Color3.fromRGB(205, 190, 245)
+task.wait(0.75)
 loadingText.Text = "Loaded Syncware V2 Successfully!"
 loadingText.TextColor3 = Color3.fromRGB(190, 255, 205)
-task.wait(1)
+task.wait(0.65)
 loadingGui:Destroy()
 
 
@@ -2750,18 +2753,6 @@ glassTintGradient.Transparency = NumberSequence.new({
 })
 glassTintGradient.Parent = glassTintLayer
 
-glassTopReflection = Instance.new("Frame")
-glassTopReflection.Name = "GlassTopReflection"
-glassTopReflection.Position = UDim2.fromOffset(3, 1)
-glassTopReflection.Size = UDim2.new(1, -6, 0, 2)
-glassTopReflection.BackgroundColor3 = Color3.fromRGB(222, 205, 255)
-glassTopReflection.BackgroundTransparency = 0.82
-glassTopReflection.BorderSizePixel = 0
-glassTopReflection.Active = false
-glassTopReflection.ZIndex = panel.ZIndex
-glassTopReflection.Parent = panel
-Instance.new("UICorner", glassTopReflection).CornerRadius = UDim.new(1, 0)
-
 sidebar = Instance.new("Frame")
 sidebar.Size = UDim2.new(0, 190, 1, -16)
 sidebar.Position = UDim2.fromOffset(8, 8)
@@ -4178,9 +4169,6 @@ function applyGlassSettings()
         local dualTint = mixColor(primaryThemeColor or SPX_ACCENT, secondaryThemeColor or SPX_ACCENT, 0.38)
         glassTintLayer.BackgroundColor3 = mixColor(Color3.fromRGB(48, 38, 68), dualTint, 0.42)
         glassTintLayer.BackgroundTransparency = math.clamp(0.91 - glassBorderOpacity * 0.08, 0.78, 0.94)
-    end
-    if glassTopReflection then
-        glassTopReflection.BackgroundTransparency = math.clamp(0.92 - glassBorderOpacity * 0.18, 0.68, 0.94)
     end
     sidebar.BackgroundTransparency = math.clamp(glassTransparency + 0.05, 0, 0.9)
     topBar.BackgroundTransparency = math.clamp(glassTransparency + 0.03, 0, 0.9)
@@ -6707,7 +6695,8 @@ do
     footer.TextXAlignment = Enum.TextXAlignment.Left
     footer.Parent = card
 
-    -- Extra visual detail: a compact status badge, divider, and three info tiles.
+    -- Extra visual detail: a compact status badge, divider, and four info tiles,
+    -- including the account rank resolved from the Roblox UserId above.
     local versionBadge = Instance.new("Frame")
     versionBadge.Name = "VersionBadge"
     versionBadge.AnchorPoint = Vector2.new(1, 0)
@@ -6752,7 +6741,8 @@ do
     local infoItems = {
         {title = "INTERFACE", value = "INITIALIZED"},
         {title = "PROFILE", value = "RECOGNIZED"},
-        {title = "SESSION", value = "READY"}
+        {title = "SESSION", value = "READY"},
+        {title = "RANK", value = isOwner and "CREATOR / OWNER" or "USER"}
     }
     local infoLabels = {}
     for index, item in ipairs(infoItems) do
@@ -6760,8 +6750,8 @@ do
         tile.BackgroundColor3 = Color3.fromRGB(31, 26, 44)
         tile.BackgroundTransparency = 1
         tile.BorderSizePixel = 0
-        tile.Position = UDim2.new((index - 1) / 3, index == 1 and 0 or 4, 0, 0)
-        tile.Size = UDim2.new(1 / 3, -6, 1, 0)
+        tile.Position = UDim2.new((index - 1) / #infoItems, index == 1 and 0 or 4, 0, 0)
+        tile.Size = UDim2.new(1 / #infoItems, -6, 1, 0)
         tile.Parent = infoStrip
         Instance.new("UICorner", tile).CornerRadius = UDim.new(0, 6)
 
