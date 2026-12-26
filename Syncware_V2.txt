@@ -5633,26 +5633,35 @@ function getRobloxRequestFunction()
     error("This executor does not expose an HTTP request function needed for Roblox account lookup.")
 end
 
-function robloxApiRequest(method, url, body)
+function robloxApiRequest(method, url, body, requestStage)
     local requestFunction = getRobloxRequestFunction()
-    local response = requestFunction({
-        Url = url,
-        Method = method,
-        Headers = { ["Content-Type"] = "application/json", ["Accept"] = "application/json" },
-        Body = body and HttpService:JSONEncode(body) or nil,
-    })
-    if type(response) ~= "table" then error("Roblox API returned an invalid response.") end
+    local requestOk, responseOrError = pcall(function()
+        return requestFunction({
+            Url = url,
+            Method = method,
+            Headers = { ["Content-Type"] = "application/json", ["Accept"] = "application/json" },
+            Body = body and HttpService:JSONEncode(body) or nil,
+        })
+    end)
+    if not requestOk then
+        error((requestStage or "Roblox API request") .. " could not be sent: " .. tostring(responseOrError))
+    end
+    local response = responseOrError
+    if type(response) ~= "table" then
+        error((requestStage or "Roblox API request") .. " returned an invalid response from " .. url .. ".")
+    end
     local statusCode = tonumber(response.StatusCode or response.Status or 200)
     local responseBody = response.Body
-    if type(responseBody) ~= "string" or responseBody == "" then
-        error("Roblox API returned an empty response.")
-    end
     if statusCode and (statusCode < 200 or statusCode >= 300) then
-        error("Roblox API request failed (HTTP " .. tostring(statusCode) .. ").")
+        error((requestStage or "Roblox API request") .. " failed (HTTP " .. tostring(statusCode)
+            .. ") at " .. url .. ". Roblox rejected this request; this is not proof that the target account is blocked.")
+    end
+    if type(responseBody) ~= "string" or responseBody == "" then
+        error((requestStage or "Roblox API request") .. " returned an empty response from " .. url .. ".")
     end
     local decodedOk, decoded = pcall(function() return HttpService:JSONDecode(responseBody) end)
     if not decodedOk or type(decoded) ~= "table" then
-        error("Roblox API returned unreadable data.")
+        error((requestStage or "Roblox API request") .. " returned unreadable data from " .. url .. ".")
     end
     return decoded
 end
@@ -5662,23 +5671,30 @@ function resolveRobloxUserId(inputText)
     if query == "" then error("Enter a Roblox username or UserID.") end
     if #query > 40 then error("That username or UserID is too long.") end
 
+    local userId
     if query:match("^%d+$") then
-        local userId = tonumber(query)
+        userId = tonumber(query)
         if not userId or userId < 1 or userId > 9007199254740991 then
             error("That UserID is invalid.")
         end
-        local userData = robloxApiRequest("GET", "https://users.roblox.com/v1/users/" .. tostring(userId))
-        if not userData.id then error("Roblox couldn't find that UserID.") end
-        return tonumber(userData.id), tostring(userData.name or userData.displayName or userId)
+    else
+        local lookupOk, lookupResult = pcall(function()
+            return Players:GetUserIdFromNameAsync(query)
+        end)
+        if not lookupOk or not tonumber(lookupResult) then
+            error("Roblox couldn't resolve the username '" .. query
+                .. "'. Check the spelling and try again. Details: " .. tostring(lookupResult))
+        end
+        userId = tonumber(lookupResult)
     end
 
-    local result = robloxApiRequest("POST", "https://users.roblox.com/v1/usernames/users", {
-        usernames = {query},
-        excludeBannedUsers = true,
-    })
-    local match = result.data and result.data[1]
-    if not match or not match.id then error("No Roblox account was found for '" .. query .. "'.") end
-    return tonumber(match.id), tostring(match.name or query)
+    local nameOk, resolvedName = pcall(function()
+        return Players:GetNameFromUserIdAsync(userId)
+    end)
+    if not nameOk or type(resolvedName) ~= "string" or resolvedName == "" then
+        error("Roblox couldn't verify UserID " .. tostring(userId) .. ". Details: " .. tostring(resolvedName))
+    end
+    return userId, resolvedName
 end
 
 function joinRobloxPlayer(inputText)
@@ -5688,7 +5704,7 @@ function joinRobloxPlayer(inputText)
     end
     local presence = robloxApiRequest("POST", "https://presence.roblox.com/v1/presence/users", {
         userIds = {userId},
-    })
+    }, "Player presence lookup")
     local entry = presence.userPresences and presence.userPresences[1]
     if not entry then error("Roblox didn't return presence information for @" .. resolvedName .. ".") end
     if tonumber(entry.userPresenceType) ~= 2 then
