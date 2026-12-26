@@ -4624,6 +4624,8 @@ for _, object in ipairs(Workspace:GetDescendants()) do
     end
 end
 
+-- This listener belongs to the Interaction features and intentionally stays
+-- connected after the visual UI is unloaded.
 promptAddedConnection = Workspace.DescendantAdded:Connect(function(object)
     if object:IsA("ProximityPrompt") then
         task.defer(function()
@@ -4824,8 +4826,11 @@ end)
 
 -- Re-check prompts that remain visible. This lets Auto Pickup resume when
 -- ammo/health conditions change, and Auto Prompt handle visible vault/stand items.
+interactionRuntimeActive = true
+
 task.spawn(function()
-    while gui and gui.Parent do
+    -- Keep only the Interaction runtime alive after the panels are removed.
+    while interactionRuntimeActive do
         task.wait(0.2)
         for prompt in pairs(autoPickupVisiblePrompts) do
             if not prompt or not prompt.Parent or not prompt:IsDescendantOf(Workspace) then
@@ -5862,6 +5867,8 @@ end)
 -- suppressed so one message cannot trigger an action twice.
 lastChatCommandText = nil
 lastChatCommandAt = 0
+local legacyChatConnection
+local textChatMessageConnection
 
 function handleSyncwareChatMessage(messageText)
     if type(messageText) ~= "string" then return end
@@ -5871,7 +5878,7 @@ function handleSyncwareChatMessage(messageText)
     argument = argument or ""
     if command ~= ";rejoin" and command ~= ";rj"
         and command ~= ";serverhop" and command ~= ";sh"
-        and command ~= ";reset" then
+        and command ~= ";reset" and command ~= ";unload" then
         return
     end
 
@@ -5883,7 +5890,9 @@ function handleSyncwareChatMessage(messageText)
     lastChatCommandText = dedupeKey
     lastChatCommandAt = now
 
-    if command == ";rejoin" or command == ";rj" then
+    if command == ";unload" then
+        unloadSyncware()
+    elseif command == ";rejoin" or command == ";rj" then
         beginTeleport(rejoinButton, "Rejoining", function()
             TeleportService:TeleportToPlaceInstance(game.PlaceId, game.JobId, LocalPlayer)
         end)
@@ -5911,13 +5920,13 @@ function handleSyncwareChatMessage(messageText)
 end
 
 -- Legacy chat compatibility.
-LocalPlayer.Chatted:Connect(handleSyncwareChatMessage)
+legacyChatConnection = LocalPlayer.Chatted:Connect(handleSyncwareChatMessage)
 
 -- New TextChatService compatibility.
 do
     local textChatService = game:GetService("TextChatService")
     if textChatService then
-        textChatService.MessageReceived:Connect(function(message)
+        textChatMessageConnection = textChatService.MessageReceived:Connect(function(message)
             local source = message.TextSource
             if source and source.UserId == LocalPlayer.UserId then
                 handleSyncwareChatMessage(message.Text)
@@ -5976,19 +5985,39 @@ addActionButton("Settings", "Reset settings", function()
     table.clear(highlights)
     saveSettings()
 end)
-addActionButton("Settings", "Unload Syncware V2", function()
+function unloadSyncware()
+    if scriptUnloading then return end
+    -- Flip the shutdown flag first so callbacks/deferred scans cannot recreate ESP.
+    scriptUnloading = true
+    if legacyChatConnection then
+        legacyChatConnection:Disconnect()
+        legacyChatConnection = nil
+    end
+    if textChatMessageConnection then
+        textChatMessageConnection:Disconnect()
+        textChatMessageConnection = nil
+    end
+    for _, category in ipairs({
+        "BloodBags", "Ammo", "Breakers", "Hatches", "Medkits",
+        "StandCamera", "StandDetector", "StandSyringe",
+        "VaultCameras", "VaultDefibrillators", "VaultTrackers", "VaultTraps",
+        "PlayerESP", "HatchNotifications", "BloodNotifications"
+    }) do
+        enabled[category] = false
+    end
+    if workspaceDescendantAddedConnection then
+        workspaceDescendantAddedConnection:Disconnect()
+        workspaceDescendantAddedConnection = nil
+    end
+    if workspaceDescendantRemovingConnection then
+        workspaceDescendantRemovingConnection:Disconnect()
+        workspaceDescendantRemovingConnection = nil
+    end
     disconnectPlayerBoardConnections()
     restoreOriginalLighting()
-    if promptAddedConnection then promptAddedConnection:Disconnect(); promptAddedConnection = nil end
-    for prompt, originalDuration in pairs(originalPromptHoldDurations or {}) do
-        if prompt and prompt.Parent then
-            pcall(function()
-                prompt.HoldDuration = originalDuration
-                local originalDistance = originalPromptMaxDistances and originalPromptMaxDistances[prompt]
-                if originalDistance ~= nil then prompt.MaxActivationDistance = originalDistance end
-            end)
-        end
-    end
+    -- Keep promptAddedConnection and the original prompt settings alive:
+    -- InstantPrompt, AutoPrompt, and AutoPickup are the requested retained
+    -- Interaction features. All non-Interaction cleanup continues below.
     if glassBlurEffect and glassBlurEffect.Parent then
         if glassBlurEffectCreated then
             glassBlurEffect:Destroy()
@@ -6011,9 +6040,17 @@ addActionButton("Settings", "Unload Syncware V2", function()
         if billboard then billboard:Destroy() end
     end
     if notificationGui and notificationGui.Parent then notificationGui:Destroy() end
-    if highlightFolder and highlightFolder.Parent then highlightFolder:Destroy() end
+    if highlightFolder and highlightFolder.Parent then
+        highlightFolder:ClearAllChildren()
+        highlightFolder:Destroy()
+    end
+    -- Remove the legacy/simple control GUI too; the Interaction runtime is
+    -- independent of that GUI and remains active through interactionRuntimeActive.
+    if gui and gui.Parent then gui:Destroy() end
     spxGui:Destroy()
-end, true)
+end
+
+addActionButton("Settings", "Unload Syncware V2", unloadSyncware, true)
 
 -- Live special-object scanning. Vault folders may be named with no suffix or
 -- numbered 1-9; scan all matching folders rather than relying on fixed names.
@@ -6034,6 +6071,11 @@ SPECIAL_CATEGORIES = {
     VaultCameras = true, VaultDefibrillators = true, VaultTrackers = true,
     VaultTraps = true,
 }
+
+-- Set immediately by Unload so no queued ESP scan can recreate highlights.
+scriptUnloading = false
+workspaceDescendantAddedConnection = nil
+workspaceDescendantRemovingConnection = nil
 
 function isVaultFolderName(name)
     for _, base in ipairs(VAULT_FOLDER_BASES) do
@@ -6082,6 +6124,7 @@ function getVaultCategory(vault)
 end
 
 scanSpecialTargets = function()
+    if scriptUnloading then return end
     if not hasSpecialTargetToggleEnabled() then
         for object, highlight in pairs(highlights) do
             if SPECIAL_CATEGORIES[highlight.Name:gsub("^Yifan_", "")] then
@@ -6167,7 +6210,7 @@ end
 specialScanQueued = false
 
 function requestSpecialTargetScan()
-    if specialScanQueued or not hasSpecialTargetToggleEnabled() then
+    if scriptUnloading or specialScanQueued or not hasSpecialTargetToggleEnabled() then
         return
     end
 
@@ -6176,7 +6219,7 @@ function requestSpecialTargetScan()
     task.defer(function()
         specialScanQueued = false
 
-        if spxGui.Parent then
+        if not scriptUnloading and spxGui.Parent then
             scanSpecialTargets()
         end
     end)
@@ -6228,7 +6271,7 @@ function watchSpawnedHatch(object)
     task.delay(30, function() seenHatches[hatch] = nil end)
 end
 
-Workspace.DescendantAdded:Connect(function(object)
+workspaceDescendantAddedConnection = Workspace.DescendantAdded:Connect(function(object)
     -- Catch folder creation, vault insertion, and late-arriving item models.
     local ancestor = object
     local specialRelated = isVaultFolderName(object.Name) or specialNames[object.Name] ~= nil
@@ -6247,7 +6290,7 @@ Workspace.DescendantAdded:Connect(function(object)
     end
 end)
 
-Workspace.DescendantRemoving:Connect(function(object)
+workspaceDescendantRemovingConnection = Workspace.DescendantRemoving:Connect(function(object)
     local target = specialNames[object.Name] and object or nil
     if not target then
         local ancestor = object.Parent
@@ -6272,7 +6315,7 @@ task.spawn(function()
     local lastStatusUpdate = 0
     local lastSpecialFallback = 0
 
-    while spxGui.Parent do
+    while not scriptUnloading and spxGui.Parent do
         local now = os.clock()
 
         if now - lastStatusUpdate >= 3 then
