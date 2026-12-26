@@ -2991,7 +2991,6 @@ activePage = nil
 
 tabInfo = {
     {"Overview", "overview", "Session overview and quick status"},
-    {"Combat", "combat", "Built-in perk controls"},
     {"Players", "players", "Player ESP and suspect detection"},
     {"Interaction", "interaction", "Proximity prompt utilities"},
     {"Items", "items", "Pickups and map objects"},
@@ -3519,8 +3518,6 @@ function addToggle(pageName, key, label, description, previewColor)
 end
 
 -- Existing feature controls.
-addSection("Combat", "Built-in perks", "Controls the game's existing perk behavior without changing its targeting rules.")
-
 addSection("Players", "Player appearance", "Suit colors and blackout state")
 addToggle("Players", "PlayerESP", "Player Color ESP", "Highlights player characters using their suit color.")
 addSection("Players", "Suspect detection", "Detection remains independent from notification settings.")
