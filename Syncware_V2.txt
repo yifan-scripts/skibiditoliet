@@ -122,29 +122,21 @@ task.spawn(function()
     if ok then avatarImage.Image = thumbnail end
 end)
 
-for i = 1, 24 do
-    loadingText.Text = "Loading" .. string.rep(".", (i - 1) % 4)
-    loadingFill.Size = UDim2.fromScale(i / 24, 1)
-    task.wait(0.075)
-end
-
+-- Resolve account display state before the loading gate finishes.
 isOwner = LocalPlayer.UserId == OWNER_USER_ID
 displayName = LocalPlayer.Name == "xSaIvation" and "Yifan" or LocalPlayer.Name
-isFirstUse = true
-pcall(function()
-    if getgenv then
-        local env = getgenv()
-        isFirstUse = env.__SYNCWARE_V2_FIRST_USE ~= false
-        env.__SYNCWARE_V2_FIRST_USE = false
-    end
-end)
+
+-- Keep the loading bar at 40% for three seconds while the loading
+-- indicator advances slowly, then complete it and hold for one second.
+loadingFill.Size = UDim2.fromScale(0.40, 1)
+for i = 0, 4 do
+    loadingText.Text = "Loading" .. string.rep(".", i % 4)
+    task.wait(0.6)
+end
+loadingFill.Size = UDim2.fromScale(1, 1)
 loadingText.Text = "Loaded Syncware V2 Successfully!"
 loadingText.TextColor3 = Color3.fromRGB(190, 255, 205)
-task.wait(0.45)
-loadingText.Text = (isFirstUse and "Welcome, " or "Welcome Back, ") .. displayName .. "!"
-task.wait(0.45)
-loadingText.Text = isOwner and "You're ranked as Creator/Owner!" or "You're ranked as Users!"
-task.wait(0.55)
+task.wait(1)
 loadingGui:Destroy()
 
 
@@ -3585,7 +3577,7 @@ function addValueSlider(pageName, labelText, minimum, maximum, step, initialValu
     Instance.new("UICorner", bar).CornerRadius = UDim.new(1, 0)
     local fill = Instance.new("Frame")
     fill.Size = UDim2.fromScale(0, 1)
-    fill.BackgroundColor3 = SPX_ACCENT
+    fill.BackgroundColor3 = Color3.new(1, 1, 1)
     fill.BorderSizePixel = 0
     fill.Parent = bar
     local fillGradient = Instance.new("UIGradient")
@@ -4105,7 +4097,8 @@ function applyThemeColors()
     end
     for _, entry in ipairs(themeSliderFills) do
         if entry.object and entry.object.Parent then
-            entry.object.BackgroundColor3 = primaryThemeColor
+            -- A white base prevents UIGradient colors from being tinted twice.
+            entry.object.BackgroundColor3 = Color3.new(1, 1, 1)
             if entry.gradient and entry.gradient.Parent then
                 entry.gradient.Color = ColorSequence.new({
                     ColorSequenceKeypoint.new(0, primaryThemeColor),
@@ -4123,12 +4116,13 @@ end
 
 function applyGlassSettings()
     panel.BackgroundColor3 = mixColor(Color3.fromRGB(17, 15, 24), primaryThemeColor or SPX_ACCENT, 0.16)
-    sidebar.BackgroundColor3 = mixColor(Color3.fromRGB(23, 19, 32), secondaryThemeColor or SPX_ACCENT, 0.30)
-    topBar.BackgroundColor3 = mixColor(mixColor(SPX_PANEL, primaryThemeColor or SPX_ACCENT, 0.10), secondaryThemeColor or SPX_ACCENT, 0.10)
+    sidebar.BackgroundColor3 = mixColor(Color3.fromRGB(23, 19, 32), secondaryThemeColor or SPX_ACCENT, 0.46)
+    topBar.BackgroundColor3 = mixColor(mixColor(SPX_PANEL, primaryThemeColor or SPX_ACCENT, 0.12), secondaryThemeColor or SPX_ACCENT, 0.22)
     panel.BackgroundTransparency = math.clamp(glassTransparency + 0.04, 0.05, 0.82)
     if glassTintLayer then
-        glassTintLayer.BackgroundColor3 = mixColor(Color3.fromRGB(80, 58, 120), primaryThemeColor or SPX_ACCENT, 0.24)
-        glassTintLayer.BackgroundTransparency = math.clamp(0.94 - glassBorderOpacity * 0.08, 0.82, 0.96)
+        local dualTint = mixColor(primaryThemeColor or SPX_ACCENT, secondaryThemeColor or SPX_ACCENT, 0.38)
+        glassTintLayer.BackgroundColor3 = mixColor(Color3.fromRGB(48, 38, 68), dualTint, 0.42)
+        glassTintLayer.BackgroundTransparency = math.clamp(0.91 - glassBorderOpacity * 0.08, 0.78, 0.94)
     end
     if glassTopReflection then
         glassTopReflection.BackgroundTransparency = math.clamp(0.92 - glassBorderOpacity * 0.18, 0.68, 0.94)
@@ -4172,8 +4166,8 @@ function applyGlassSettings()
         })
     end
 
-    styleGlassSurface(sidebar, "GlassEdge", 0.26, secondaryThemeColor or SPX_ACCENT)
-    styleGlassSurface(topBar, "GlassEdge", 0.10, primaryThemeColor or SPX_ACCENT)
+    styleGlassSurface(sidebar, "GlassEdge", 0.38, secondaryThemeColor or SPX_ACCENT)
+    styleGlassSurface(topBar, "GlassEdge", 0.18, mixColor(primaryThemeColor or SPX_ACCENT, secondaryThemeColor or SPX_ACCENT, 0.35))
     for _, card in ipairs(glassCardFrames) do
         if card and card.Parent then
             if card:GetAttribute("SyncwareSettingsAction") then
@@ -4186,7 +4180,7 @@ function applyGlassSettings()
                 card.BackgroundColor3 = mixColor(SPX_CARD, primaryThemeColor or SPX_ACCENT, 0.10)
                 card.BackgroundTransparency = math.clamp(glassTransparency + 0.08, 0, 0.95)
             end
-            styleGlassSurface(card, "GlassEdge", 0.08)
+            styleGlassSurface(card, "GlassEdge", 0.12, mixColor(primaryThemeColor or SPX_ACCENT, secondaryThemeColor or SPX_ACCENT, 0.22))
         end
     end
     if glassBlurEffect then
