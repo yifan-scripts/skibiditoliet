@@ -250,8 +250,7 @@ enabled = {
     HideUsername = false,
     InstantPrompt = false,
     AutoPickup = false,
-    AutoPrompt = false,
-    DefaultInspection = false
+    AutoPrompt = false
 }
 
 --==================================================
@@ -3499,11 +3498,6 @@ function addToggle(pageName, key, label, description, previewColor)
             if enabled.Medkits then scanAllMedkits() else clearCategory("Medkits") end
         elseif key == "StreamMode" or key == "HideUsername" then
             refreshPlayerBoardNames()
-        elseif key == "DefaultInspection" then
-            local ok, result = pcall(applyDefaultInspectionSetting)
-            if not ok then
-                warn("[Syncware V2] Default Inspection update failed: " .. tostring(result))
-            end
         elseif key == "InstantPrompt" then
             for prompt in pairs(originalPromptHoldDurations or {}) do
                 if prompt and prompt.Parent then applyInstantPrompt(prompt) end
@@ -3594,7 +3588,7 @@ function addValueSlider(pageName, labelText, minimum, maximum, step, initialValu
     Instance.new("UICorner", bar).CornerRadius = UDim.new(1, 0)
     local fill = Instance.new("Frame")
     fill.Size = UDim2.fromScale(0, 1)
-    -- Keep the fill neutral so the complete primary-to-secondary gradient is visible.
+    -- Keep the base white so UIGradient displays the full primary-to-secondary colors.
     fill.BackgroundColor3 = Color3.new(1, 1, 1)
     fill.BorderSizePixel = 0
     fill.Parent = bar
@@ -4121,7 +4115,7 @@ function applyThemeColors()
     end
     for _, entry in ipairs(themeSliderFills) do
         if entry.object and entry.object.Parent then
-            -- The white base prevents BackgroundColor3 from tinting the gradient.
+            -- Keep the base white so UIGradient displays the full primary-to-secondary colors.
             entry.object.BackgroundColor3 = Color3.new(1, 1, 1)
             local gradient = entry.gradient or entry.object:FindFirstChild("ThemeSliderGradient")
             if gradient then
@@ -4935,55 +4929,6 @@ GUN_SKIN_TESTS = {
     SpecimenZero = {label = "Specimen Zero", rarity = "Mythic", viewModel = "Pistol_specimenzero" },
     Starbearer = {label = "Starbearer", rarity = "Mythic", viewModel = "Pistol_starbearer" },
 }
-
---==================================================
--- MYTHIC DEFAULT INSPECTION
---==================================================
--- Override only the Inspect animation on Mythic pistol viewmodel templates.
--- Original IDs are retained so turning the option OFF restores each skin.
-mythicInspectOriginalIds = setmetatable({}, {__mode = "k"})
-
-function applyDefaultInspectionSetting()
-    local replicatedStorage = game:GetService("ReplicatedStorage")
-    local blaster = replicatedStorage:FindFirstChild("Blaster")
-    if not blaster then return 0 end
-
-    local defaultAnimations = blaster:FindFirstChild("DefaultAnimations")
-    local defaultInspect = defaultAnimations and defaultAnimations:FindFirstChild("Inspect")
-    local defaultInspectId = defaultInspect and defaultInspect:IsA("Animation")
-        and defaultInspect.AnimationId or "rbxassetid://77653192250717"
-    if type(defaultInspectId) ~= "string" or defaultInspectId == "" then
-        defaultInspectId = "rbxassetid://77653192250717"
-    end
-
-    local changed = 0
-    for _, skin in pairs(GUN_SKIN_TESTS) do
-        if skin.rarity == "Mythic" and type(skin.viewModel) == "string" then
-            local viewModel = blaster:FindFirstChild(skin.viewModel, true)
-            local animations = viewModel and viewModel:FindFirstChild("Animations")
-            local inspectAnimation = animations and animations:FindFirstChild("Inspect")
-            if inspectAnimation and inspectAnimation:IsA("Animation") then
-                if mythicInspectOriginalIds[inspectAnimation] == nil then
-                    mythicInspectOriginalIds[inspectAnimation] = inspectAnimation.AnimationId
-                end
-                local desiredId = enabled.DefaultInspection
-                    and defaultInspectId
-                    or mythicInspectOriginalIds[inspectAnimation]
-                if inspectAnimation.AnimationId ~= desiredId then
-                    inspectAnimation.AnimationId = desiredId
-                    changed = changed + 1
-                end
-            end
-        end
-    end
-    return changed
-end
-
--- Apply a saved ON state before the next viewmodel is built.
-if enabled.DefaultInspection then
-    pcall(applyDefaultInspectionSetting)
-end
-
 GUN_SKIN_ORDER = {"Batty", "BlackCat", "Blacktop", "Boo", "CandyCorn", "Chrome", "Cobweb", "Cookie", "Deagle", "DeagleFade", "Donut", "Exit", "Filigree", "FoodStickers", "GrandTourer", "Hearts", "Heritage", "HotRod", "Kryptek", "Kustom", "Learner", "Mint", "Camo", "Mummy", "NightDrive", "PinkCamo", "PinkGlitter", "Pizza", "Playtesters", "Spiky", "Taxi", "Tiger", "Toybox", "TrafficCone", "Woodland", "CandyCane", "Clockwork", "Fade", "Medic", "Frosty", "FullTank", "Gingerbread", "Hazard", "Ketchup", "Kringle", "Mustard", "Patrol", "GiftWrap", "Rally", "Reanimator", "Ronin", "Rudolph", "Scarecrow", "Scrapper", "TangledLights", "Sweater", "Undertaker", "Werewolf", "BigRig", "Cryo", "Dragster", "FinishLine", "GrapeSoda", "Ion", "Leaves", "Nutcracker", "Operator", "OrangeSoda", "Outbreak", "Peppermint", "Holly", "PresentWrap", "Sakura", "Silencer", "FirstSnow", "SnowyTree", "Vacancy", "Viper", "Water", "Banana", "Burrito", "Inferno", "Kinship", "Leviathan", "Tannenbaum", "SnowGlobe", "Sovereign", "Tempest", "Vampire", "Void", "Witch", "Zephyr", "Abyss", "Candy", "Carousel", "Catnap", "Cosmic", "Fish", "Hellfire", "Krampus", "MoonJelly", "Phantom", "Prismatic", "PumpkinKing", "Seraph", "SpecimenZero", "Starbearer"}
 -- Keep vaulted pistol finishes out of the main catalog list and show them
 -- together in the separate Exclusives section at the bottom of Gun Skins.
@@ -5122,7 +5067,6 @@ function resetGunSkin()
 end
 
 addSection("Gun Skins", "Gun Skins", "Catalog pistol finishes, including Mythic skins. Changes are local to your client.")
-addToggle("Gun Skins", "DefaultInspection", "Default Inspection", "Use the shared inspect animation for Mythic skins. Re-equip to refresh an already-loaded viewmodel.")
 skinStatusLabel = Instance.new("TextLabel")
 skinStatusLabel.Name = "SkinChangerStatus"
 skinStatusLabel.Size = UDim2.new(1, -4, 0, 38)
