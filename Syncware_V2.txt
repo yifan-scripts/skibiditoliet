@@ -3500,10 +3500,9 @@ function addToggle(pageName, key, label, description, previewColor)
         elseif key == "StreamMode" or key == "HideUsername" then
             refreshPlayerBoardNames()
         elseif key == "DefaultInspection" then
-            if type(applyDefaultInspectionSetting) == "function" then
-                task.defer(function()
-                    pcall(applyDefaultInspectionSetting)
-                end)
+            local ok, result = pcall(applyDefaultInspectionSetting)
+            if not ok then
+                warn("[Syncware V2] Default Inspection update failed: " .. tostring(result))
             end
         elseif key == "InstantPrompt" then
             for prompt in pairs(originalPromptHoldDurations or {}) do
@@ -3595,7 +3594,8 @@ function addValueSlider(pageName, labelText, minimum, maximum, step, initialValu
     Instance.new("UICorner", bar).CornerRadius = UDim.new(1, 0)
     local fill = Instance.new("Frame")
     fill.Size = UDim2.fromScale(0, 1)
-    fill.BackgroundColor3 = Color3.new(1, 1, 1) -- neutral base lets the full primary-to-secondary gradient render
+    -- Keep the fill neutral so the complete primary-to-secondary gradient is visible.
+    fill.BackgroundColor3 = Color3.new(1, 1, 1)
     fill.BorderSizePixel = 0
     fill.Parent = bar
     local fillGradient = Instance.new("UIGradient")
@@ -4121,6 +4121,7 @@ function applyThemeColors()
     end
     for _, entry in ipairs(themeSliderFills) do
         if entry.object and entry.object.Parent then
+            -- The white base prevents BackgroundColor3 from tinting the gradient.
             entry.object.BackgroundColor3 = Color3.new(1, 1, 1)
             local gradient = entry.gradient or entry.object:FindFirstChild("ThemeSliderGradient")
             if gradient then
@@ -4141,7 +4142,7 @@ end
 function applyGlassSettings()
     local primaryGlass = primaryThemeColor or SPX_ACCENT
     local secondaryGlass = secondaryThemeColor or primaryGlass
-    local blendedGlassAccent = mixColor(primaryGlass, secondaryGlass, 0.48)
+    local blendedGlassAccent = mixColor(primaryGlass, secondaryGlass, 0.36)
     panel.BackgroundColor3 = mixColor(Color3.fromRGB(17, 15, 24), primaryGlass, 0.18)
     panelGradient.Color = ColorSequence.new({
         ColorSequenceKeypoint.new(0, mixColor(Color3.fromRGB(39, 29, 55), primaryGlass, 0.24)),
@@ -4149,8 +4150,8 @@ function applyGlassSettings()
         ColorSequenceKeypoint.new(1, mixColor(Color3.fromRGB(12, 13, 22), secondaryGlass, 0.14))
     })
     panelGradient.Rotation = 24
-    sidebar.BackgroundColor3 = mixColor(Color3.fromRGB(23, 19, 32), secondaryGlass, 0.27)
-    topBar.BackgroundColor3 = mixColor(SPX_PANEL, blendedGlassAccent, 0.22)
+    sidebar.BackgroundColor3 = mixColor(Color3.fromRGB(23, 19, 32), secondaryGlass, 0.18)
+    topBar.BackgroundColor3 = mixColor(SPX_PANEL, blendedGlassAccent, 0.14)
     panel.BackgroundTransparency = math.clamp(glassTransparency + 0.10, 0.10, 0.86)
     if glassTintLayer then
         glassTintLayer.BackgroundColor3 = blendedGlassAccent
@@ -4179,7 +4180,7 @@ function applyGlassSettings()
             edge.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
             edge.Parent = surface
         end
-        edge.Color = mixColor(primaryThemeColor or SPX_ACCENT, secondaryThemeColor or SPX_ACCENT, 0.46)
+        edge.Color = mixColor(primaryThemeColor or SPX_ACCENT, secondaryThemeColor or SPX_ACCENT, 0.30)
         edge.Thickness = 0.8
         edge.Transparency = math.clamp(1 - glassBorderOpacity * 0.72, 0.48, 0.92)
 
@@ -4934,48 +4935,53 @@ GUN_SKIN_TESTS = {
     SpecimenZero = {label = "Specimen Zero", rarity = "Mythic", viewModel = "Pistol_specimenzero" },
     Starbearer = {label = "Starbearer", rarity = "Mythic", viewModel = "Pistol_starbearer" },
 }
--- Local-only Mythic inspection override. The game's ViewModelController loads
--- animation tracks from each template when it builds a viewmodel, so this changes
--- only the template AnimationId. An already-loaded viewmodel may need to be
--- re-equipped/rebuilt before its cached inspection track reflects the change.
+
+--==================================================
+-- MYTHIC DEFAULT INSPECTION
+--==================================================
+-- Override only the Inspect animation on Mythic pistol viewmodel templates.
+-- Original IDs are retained so turning the option OFF restores each skin.
 mythicInspectOriginalIds = setmetatable({}, {__mode = "k"})
+
 function applyDefaultInspectionSetting()
-    local ok, changed = pcall(function()
-        local replicatedStorage = game:GetService("ReplicatedStorage")
-        local blaster = replicatedStorage:FindFirstChild("Blaster")
-        if not blaster then return 0 end
-        local defaultAnimations = blaster:FindFirstChild("DefaultAnimations")
-        local defaultInspect = defaultAnimations and defaultAnimations:FindFirstChild("Inspect")
-        local defaultInspectId = defaultInspect and defaultInspect:IsA("Animation")
-            and defaultInspect.AnimationId or "rbxassetid://77653192250717"
-        if type(defaultInspectId) ~= "string" or defaultInspectId == "" then
-            defaultInspectId = "rbxassetid://77653192250717"
-        end
-        local changedCount = 0
-        for _, skin in pairs(GUN_SKIN_TESTS) do
-            if skin.rarity == "Mythic" and type(skin.viewModel) == "string" then
-                local viewModel = blaster:FindFirstChild(skin.viewModel, true)
-                local animations = viewModel and viewModel:FindFirstChild("Animations")
-                local inspectAnimation = animations and animations:FindFirstChild("Inspect")
-                if inspectAnimation and inspectAnimation:IsA("Animation") then
-                    if mythicInspectOriginalIds[inspectAnimation] == nil then
-                        mythicInspectOriginalIds[inspectAnimation] = inspectAnimation.AnimationId
-                    end
-                    local desiredId = enabled.DefaultInspection
-                        and defaultInspectId
-                        or mythicInspectOriginalIds[inspectAnimation]
-                    if inspectAnimation.AnimationId ~= desiredId then
-                        local writeOk = pcall(function()
-                            inspectAnimation.AnimationId = desiredId
-                        end)
-                        if writeOk then changedCount += 1 end
-                    end
+    local replicatedStorage = game:GetService("ReplicatedStorage")
+    local blaster = replicatedStorage:FindFirstChild("Blaster")
+    if not blaster then return 0 end
+
+    local defaultAnimations = blaster:FindFirstChild("DefaultAnimations")
+    local defaultInspect = defaultAnimations and defaultAnimations:FindFirstChild("Inspect")
+    local defaultInspectId = defaultInspect and defaultInspect:IsA("Animation")
+        and defaultInspect.AnimationId or "rbxassetid://77653192250717"
+    if type(defaultInspectId) ~= "string" or defaultInspectId == "" then
+        defaultInspectId = "rbxassetid://77653192250717"
+    end
+
+    local changed = 0
+    for _, skin in pairs(GUN_SKIN_TESTS) do
+        if skin.rarity == "Mythic" and type(skin.viewModel) == "string" then
+            local viewModel = blaster:FindFirstChild(skin.viewModel, true)
+            local animations = viewModel and viewModel:FindFirstChild("Animations")
+            local inspectAnimation = animations and animations:FindFirstChild("Inspect")
+            if inspectAnimation and inspectAnimation:IsA("Animation") then
+                if mythicInspectOriginalIds[inspectAnimation] == nil then
+                    mythicInspectOriginalIds[inspectAnimation] = inspectAnimation.AnimationId
+                end
+                local desiredId = enabled.DefaultInspection
+                    and defaultInspectId
+                    or mythicInspectOriginalIds[inspectAnimation]
+                if inspectAnimation.AnimationId ~= desiredId then
+                    inspectAnimation.AnimationId = desiredId
+                    changed = changed + 1
                 end
             end
         end
-        return changedCount
-    end)
-    return ok and changed or 0
+    end
+    return changed
+end
+
+-- Apply a saved ON state before the next viewmodel is built.
+if enabled.DefaultInspection then
+    pcall(applyDefaultInspectionSetting)
 end
 
 GUN_SKIN_ORDER = {"Batty", "BlackCat", "Blacktop", "Boo", "CandyCorn", "Chrome", "Cobweb", "Cookie", "Deagle", "DeagleFade", "Donut", "Exit", "Filigree", "FoodStickers", "GrandTourer", "Hearts", "Heritage", "HotRod", "Kryptek", "Kustom", "Learner", "Mint", "Camo", "Mummy", "NightDrive", "PinkCamo", "PinkGlitter", "Pizza", "Playtesters", "Spiky", "Taxi", "Tiger", "Toybox", "TrafficCone", "Woodland", "CandyCane", "Clockwork", "Fade", "Medic", "Frosty", "FullTank", "Gingerbread", "Hazard", "Ketchup", "Kringle", "Mustard", "Patrol", "GiftWrap", "Rally", "Reanimator", "Ronin", "Rudolph", "Scarecrow", "Scrapper", "TangledLights", "Sweater", "Undertaker", "Werewolf", "BigRig", "Cryo", "Dragster", "FinishLine", "GrapeSoda", "Ion", "Leaves", "Nutcracker", "Operator", "OrangeSoda", "Outbreak", "Peppermint", "Holly", "PresentWrap", "Sakura", "Silencer", "FirstSnow", "SnowyTree", "Vacancy", "Viper", "Water", "Banana", "Burrito", "Inferno", "Kinship", "Leviathan", "Tannenbaum", "SnowGlobe", "Sovereign", "Tempest", "Vampire", "Void", "Witch", "Zephyr", "Abyss", "Candy", "Carousel", "Catnap", "Cosmic", "Fish", "Hellfire", "Krampus", "MoonJelly", "Phantom", "Prismatic", "PumpkinKing", "Seraph", "SpecimenZero", "Starbearer"}
@@ -5116,6 +5122,7 @@ function resetGunSkin()
 end
 
 addSection("Gun Skins", "Gun Skins", "Catalog pistol finishes, including Mythic skins. Changes are local to your client.")
+addToggle("Gun Skins", "DefaultInspection", "Default Inspection", "Use the shared inspect animation for Mythic skins. Re-equip to refresh an already-loaded viewmodel.")
 skinStatusLabel = Instance.new("TextLabel")
 skinStatusLabel.Name = "SkinChangerStatus"
 skinStatusLabel.Size = UDim2.new(1, -4, 0, 38)
@@ -5180,16 +5187,6 @@ for _, skinId in ipairs(VAULTED_GUN_SKIN_ORDER) do
 end
 updateSkinStatus()
 updateSkinButtonStates()
-addSection("Gun Skins", "Inspection", "Cosmetic inspection animation override for Mythic pistols.")
-addToggle("Gun Skins", "DefaultInspection", "Default Inspection", "Uses the shared inspect animation. Re-equip the pistol if its viewmodel is already loaded.")
-if enabled.DefaultInspection then
-    task.spawn(function()
-        for _, delaySeconds in ipairs({0, 0.75, 2, 4}) do
-            if delaySeconds > 0 then task.wait(delaySeconds) end
-            pcall(applyDefaultInspectionSetting)
-        end
-    end)
-end
 
 --==================================================
 -- LOCAL FISTS / KNIFE SKIN PREVIEW
