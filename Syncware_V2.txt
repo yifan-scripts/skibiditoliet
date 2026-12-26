@@ -3328,9 +3328,11 @@ for _, info in ipairs(tabInfo) do
             end
             if navSelectionBars[tabName] then
                 navSelectionBars[tabName].Visible = selected
+                navSelectionBars[tabName].BackgroundColor3 = secondaryThemeColor or SPX_ACCENT
             end
             if navIconPlates[tabName] then
-                navIconPlates[tabName].BackgroundTransparency = selected and 0.78 or 1
+                navIconPlates[tabName].BackgroundColor3 = secondaryThemeColor or SPX_ACCENT
+                navIconPlates[tabName].BackgroundTransparency = selected and 0.72 or 1
             end
         end
     end)
@@ -3578,10 +3580,18 @@ function addValueSlider(pageName, labelText, minimum, maximum, step, initialValu
     Instance.new("UICorner", bar).CornerRadius = UDim.new(1, 0)
     local fill = Instance.new("Frame")
     fill.Size = UDim2.fromScale(0, 1)
-    fill.BackgroundColor3 = accentRole == "secondary" and Color3.fromRGB(75, 185, 195) or SPX_ACCENT
+    fill.BackgroundColor3 = SPX_ACCENT
     fill.BorderSizePixel = 0
     fill.Parent = bar
-    table.insert(themeSliderFills, {object = fill, role = accentRole or "primary"})
+    local fillGradient = Instance.new("UIGradient")
+    fillGradient.Name = "ThemeSliderGradient"
+    fillGradient.Color = ColorSequence.new({
+        ColorSequenceKeypoint.new(0, primaryThemeColor or SPX_ACCENT),
+        ColorSequenceKeypoint.new(0.52, mixColor(primaryThemeColor or SPX_ACCENT, secondaryThemeColor or SPX_ACCENT, 0.48)),
+        ColorSequenceKeypoint.new(1, secondaryThemeColor or SPX_ACCENT)
+    })
+    fillGradient.Parent = fill
+    table.insert(themeSliderFills, {object = fill, gradient = fillGradient, role = accentRole or "primary"})
     Instance.new("UICorner", fill).CornerRadius = UDim.new(1, 0)
     -- Use a generous invisible hit target so the 6px visual track remains
     -- easy to grab on touchscreens without changing its appearance.
@@ -4086,16 +4096,23 @@ function applyThemeColors()
         if navSelectedName == tabName then
             nav.BackgroundColor3 = primaryThemeColor
             if navSelectionBars[tabName] then
-                navSelectionBars[tabName].BackgroundColor3 = primaryThemeColor
+                navSelectionBars[tabName].BackgroundColor3 = secondaryThemeColor
             end
             if navIconPlates[tabName] then
-                navIconPlates[tabName].BackgroundColor3 = primaryThemeColor
+                navIconPlates[tabName].BackgroundColor3 = secondaryThemeColor
             end
         end
     end
     for _, entry in ipairs(themeSliderFills) do
         if entry.object and entry.object.Parent then
-            entry.object.BackgroundColor3 = entry.role == "secondary" and secondaryThemeColor or primaryThemeColor
+            entry.object.BackgroundColor3 = primaryThemeColor
+            if entry.gradient and entry.gradient.Parent then
+                entry.gradient.Color = ColorSequence.new({
+                    ColorSequenceKeypoint.new(0, primaryThemeColor),
+                    ColorSequenceKeypoint.new(0.52, mixColor(primaryThemeColor, secondaryThemeColor, 0.48)),
+                    ColorSequenceKeypoint.new(1, secondaryThemeColor)
+                })
+            end
         end
     end
     if primaryPreview then primaryPreview.BackgroundColor3 = primaryThemeColor end
@@ -4106,8 +4123,8 @@ end
 
 function applyGlassSettings()
     panel.BackgroundColor3 = mixColor(Color3.fromRGB(17, 15, 24), primaryThemeColor or SPX_ACCENT, 0.16)
-    sidebar.BackgroundColor3 = mixColor(Color3.fromRGB(23, 19, 32), secondaryThemeColor or SPX_ACCENT, 0.12)
-    topBar.BackgroundColor3 = mixColor(SPX_PANEL, primaryThemeColor or SPX_ACCENT, 0.12)
+    sidebar.BackgroundColor3 = mixColor(Color3.fromRGB(23, 19, 32), secondaryThemeColor or SPX_ACCENT, 0.30)
+    topBar.BackgroundColor3 = mixColor(mixColor(SPX_PANEL, primaryThemeColor or SPX_ACCENT, 0.10), secondaryThemeColor or SPX_ACCENT, 0.10)
     panel.BackgroundTransparency = math.clamp(glassTransparency + 0.04, 0.05, 0.82)
     if glassTintLayer then
         glassTintLayer.BackgroundColor3 = mixColor(Color3.fromRGB(80, 58, 120), primaryThemeColor or SPX_ACCENT, 0.24)
@@ -4122,7 +4139,7 @@ function applyGlassSettings()
     panelOutline.Thickness = 1.15
     floatingStroke.Transparency = 1 - glassBorderOpacity
 
-    local function styleGlassSurface(surface, strokeName, tintAmount)
+    local function styleGlassSurface(surface, strokeName, tintAmount, accentColor)
         if not surface or not surface.Parent then return end
         local edge = surface:FindFirstChild(strokeName)
         if not edge then
@@ -4131,7 +4148,8 @@ function applyGlassSettings()
             edge.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
             edge.Parent = surface
         end
-        edge.Color = mixColor(Color3.fromRGB(205, 190, 245), primaryThemeColor or SPX_ACCENT, 0.28)
+        local surfaceAccent = accentColor or primaryThemeColor or SPX_ACCENT
+        edge.Color = mixColor(Color3.fromRGB(205, 190, 245), surfaceAccent, 0.42)
         edge.Thickness = 0.8
         edge.Transparency = math.clamp(1 - glassBorderOpacity * 0.72, 0.48, 0.92)
 
@@ -4142,7 +4160,7 @@ function applyGlassSettings()
             gradient.Rotation = 90
             gradient.Parent = surface
         end
-        local upper = mixColor(surface.BackgroundColor3, primaryThemeColor or SPX_ACCENT, tintAmount or 0.10)
+        local upper = mixColor(surface.BackgroundColor3, surfaceAccent, tintAmount or 0.10)
         local lower = mixColor(surface.BackgroundColor3, Color3.fromRGB(8, 7, 14), 0.20)
         gradient.Color = ColorSequence.new({
             ColorSequenceKeypoint.new(0, upper),
@@ -4154,8 +4172,8 @@ function applyGlassSettings()
         })
     end
 
-    styleGlassSurface(sidebar, "GlassEdge", 0.12)
-    styleGlassSurface(topBar, "GlassEdge", 0.10)
+    styleGlassSurface(sidebar, "GlassEdge", 0.26, secondaryThemeColor or SPX_ACCENT)
+    styleGlassSurface(topBar, "GlassEdge", 0.10, primaryThemeColor or SPX_ACCENT)
     for _, card in ipairs(glassCardFrames) do
         if card and card.Parent then
             if card:GetAttribute("SyncwareSettingsAction") then
@@ -4931,13 +4949,10 @@ end
 
 function applyDefaultInspectionSetting()
     pcall(applyMythicInspectionFxSetting)
-    local ok, result = pcall(function()
+    local ok, changed = pcall(function()
         local replicatedStorage = game:GetService("ReplicatedStorage")
         local blaster = replicatedStorage:FindFirstChild("Blaster")
-        if not blaster then return false end
-
-        local viewModels = blaster:FindFirstChild("ViewModels")
-        if not viewModels then return false end
+        if not blaster then return 0 end
 
         local defaultAnimations = blaster:FindFirstChild("DefaultAnimations")
         local defaultInspect = defaultAnimations and defaultAnimations:FindFirstChild("Inspect")
@@ -4947,22 +4962,22 @@ function applyDefaultInspectionSetting()
             defaultInspectId = "rbxassetid://77653192250717"
         end
 
-        local skinByViewModel = {}
+        local changedCount = 0
         local capturedAnyOriginal = false
         for skinId, skin in pairs(GUN_SKIN_TESTS) do
             if skin.rarity == "Mythic" and type(skin.viewModel) == "string" then
-                skinByViewModel[skin.viewModel] = skinId
-                local template = viewModels:FindFirstChild(skin.viewModel)
-                local animations = template and template:FindFirstChild("Animations")
+                local viewModel = blaster:FindFirstChild(skin.viewModel, true)
+                local animations = viewModel and viewModel:FindFirstChild("Animations")
                 local inspectAnimation = animations and animations:FindFirstChild("Inspect")
                 if inspectAnimation and inspectAnimation:IsA("Animation") then
                     local originalId = mythicInspectOriginalIdsBySkin[skinId]
-                    local currentId = inspectAnimation.AnimationId
 
-                    -- Capture a genuine Mythic ID before applying any temporary
-                    -- override. Never mistake the shared default ID for an original.
+                    -- Ignore a previously stored default ID: it is the override,
+                    -- not the Mythic's original animation. Capture only a genuine
+                    -- non-default template ID when no valid original is stored.
                     if type(originalId) ~= "string" or originalId == "" or originalId == defaultInspectId then
                         originalId = nil
+                        local currentId = inspectAnimation.AnimationId
                         if type(currentId) == "string" and currentId ~= "" and currentId ~= defaultInspectId then
                             originalId = currentId
                             mythicInspectOriginalIdsBySkin[skinId] = currentId
@@ -4970,86 +4985,34 @@ function applyDefaultInspectionSetting()
                         end
                     end
 
-                    -- Keep the source template on its original Mythic ID. The
-                    -- wrapper below substitutes the default only during cloning.
-                    if originalId and inspectAnimation.AnimationId ~= originalId then
-                        pcall(function()
-                            inspectAnimation.AnimationId = originalId
+                    local desiredId
+                    if enabled.DefaultInspection then
+                        desiredId = defaultInspectId
+                    else
+                        desiredId = originalId
+                    end
+
+                    if desiredId and inspectAnimation.AnimationId ~= desiredId then
+                        local writeOk = pcall(function()
+                            inspectAnimation.AnimationId = desiredId
                         end)
+                        if writeOk then changedCount += 1 end
                     end
                 end
             end
         end
 
-        local scripts = blaster:FindFirstChild("Scripts")
-        local controllerModule = scripts and scripts:FindFirstChild("ViewModelController")
-        if controllerModule and controllerModule:IsA("ModuleScript") then
-            local controller = require(controllerModule)
-            if type(controller) == "table" and type(controller.fromTemplate) == "function" then
-                -- Preserve the true game function once. Re-execution replaces the
-                -- wrapper without stacking another wrapper on top of it.
-                if type(controller.__SyncwareOriginalFromTemplate) ~= "function" then
-                    controller.__SyncwareOriginalFromTemplate = controller.fromTemplate
-                end
-                local originalFromTemplate = controller.__SyncwareOriginalFromTemplate
-
-                controller.fromTemplate = function(viewModelName, handle, sounds, ...)
-                    local skinId = skinByViewModel[viewModelName]
-                    if not skinId then
-                        return originalFromTemplate(viewModelName, handle, sounds, ...)
-                    end
-
-                    local template = viewModels:FindFirstChild(viewModelName)
-                    local animations = template and template:FindFirstChild("Animations")
-                    local inspectAnimation = animations and animations:FindFirstChild("Inspect")
-                    if not inspectAnimation or not inspectAnimation:IsA("Animation") then
-                        return originalFromTemplate(viewModelName, handle, sounds, ...)
-                    end
-
-                    local originalId = mythicInspectOriginalIdsBySkin[skinId]
-                    local currentId = inspectAnimation.AnimationId
-                    if type(originalId) ~= "string" or originalId == "" or originalId == defaultInspectId then
-                        originalId = nil
-                        if type(currentId) == "string" and currentId ~= "" and currentId ~= defaultInspectId then
-                            originalId = currentId
-                            mythicInspectOriginalIdsBySkin[skinId] = currentId
-                        end
-                    end
-
-                    local selectedId = enabled.DefaultInspection and defaultInspectId or originalId
-                    if selectedId then
-                        pcall(function()
-                            inspectAnimation.AnimationId = selectedId
-                        end)
-                    end
-
-                    -- fromTemplate clones the model and loads its tracks synchronously.
-                    -- Restore the source template immediately after that clone is built.
-                    local callResults = table.pack(pcall(originalFromTemplate, viewModelName, handle, sounds, ...))
-                    local restoreId = originalId or currentId
-                    if restoreId and inspectAnimation.Parent then
-                        pcall(function()
-                            inspectAnimation.AnimationId = restoreId
-                        end)
-                    end
-
-                    if not callResults[1] then
-                        error(callResults[2], 0)
-                    end
-                    return table.unpack(callResults, 2, callResults.n)
-                end
-            end
-        end
-
+        -- Persist newly captured originals immediately, including when the toggle
+        -- is switched ON, before another script execution can replace the table.
         if capturedAnyOriginal then
             settingStore.MythicInspectOriginalIds = table.clone(mythicInspectOriginalIdsBySkin)
             if type(saveSettings) == "function" then
                 pcall(saveSettings)
             end
         end
-        return true
+        return changedCount
     end)
-    return ok and result == true
+    return ok and changed or 0
 end
 
 GUN_SKIN_ORDER = {"Batty", "BlackCat", "Blacktop", "Boo", "CandyCorn", "Chrome", "Cobweb", "Cookie", "Deagle", "DeagleFade", "Donut", "Exit", "Filigree", "FoodStickers", "GrandTourer", "Hearts", "Heritage", "HotRod", "Kryptek", "Kustom", "Learner", "Mint", "Camo", "Mummy", "NightDrive", "PinkCamo", "PinkGlitter", "Pizza", "Playtesters", "Spiky", "Taxi", "Tiger", "Toybox", "TrafficCone", "Woodland", "CandyCane", "Clockwork", "Fade", "Medic", "Frosty", "FullTank", "Gingerbread", "Hazard", "Ketchup", "Kringle", "Mustard", "Patrol", "GiftWrap", "Rally", "Reanimator", "Ronin", "Rudolph", "Scarecrow", "Scrapper", "TangledLights", "Sweater", "Undertaker", "Werewolf", "BigRig", "Cryo", "Dragster", "FinishLine", "GrapeSoda", "Ion", "Leaves", "Nutcracker", "Operator", "OrangeSoda", "Outbreak", "Peppermint", "Holly", "PresentWrap", "Sakura", "Silencer", "FirstSnow", "SnowyTree", "Vacancy", "Viper", "Water", "Banana", "Burrito", "Inferno", "Kinship", "Leviathan", "Tannenbaum", "SnowGlobe", "Sovereign", "Tempest", "Vampire", "Void", "Witch", "Zephyr", "Abyss", "Candy", "Carousel", "Catnap", "Cosmic", "Fish", "Hellfire", "Krampus", "MoonJelly", "Phantom", "Prismatic", "PumpkinKing", "Seraph", "SpecimenZero", "Starbearer"}
@@ -5193,9 +5156,11 @@ addSection("Gun Skins", "Gun Skins", "Catalog pistol finishes, including Mythic 
 
 addSection("Gun Skins", "Inspection", "Cosmetic inspection animation override for Mythic pistols.")
 addToggle("Gun Skins", "DefaultInspection", "Default Inspection", "Uses the shared inspect animation. Re-equip the pistol if its viewmodel is already loaded.")
-task.defer(function()
-    pcall(applyDefaultInspectionSetting)
-end)
+if enabled.DefaultInspection then
+    task.defer(function()
+        pcall(applyDefaultInspectionSetting)
+    end)
+end
 skinStatusLabel = Instance.new("TextLabel")
 skinStatusLabel.Name = "SkinChangerStatus"
 skinStatusLabel.Size = UDim2.new(1, -4, 0, 38)
