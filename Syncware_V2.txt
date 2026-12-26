@@ -4884,11 +4884,10 @@ GUN_SKIN_TESTS = {
     SpecimenZero = {label = "Specimen Zero", rarity = "Mythic", viewModel = "Pistol_specimenzero" },
     Starbearer = {label = "Starbearer", rarity = "Mythic", viewModel = "Pistol_starbearer" },
 }
--- Local-only Mythic inspection override. The game's ViewModelController loads
--- animation tracks from each template when it builds a viewmodel, so this changes
--- only the template AnimationId. An already-loaded viewmodel may need to be
--- re-equipped/rebuilt before its cached inspection track reflects the change.
-mythicInspectOriginalIds = setmetatable({}, {__mode = "k"})
+-- Local-only Mythic inspection override. Keep original IDs by stable skin key
+-- in the existing settings file so re-executing Syncware does not lose them.
+mythicInspectOriginalIdsBySkin = type(settingStore.MythicInspectOriginalIds) == "table"
+    and table.clone(settingStore.MythicInspectOriginalIds) or {}
 
 -- PistolSkinFx contains the Mythic skin effect modules. Wrap only its
 -- fireInspect handler so the Mythic-specific inspect callbacks are skipped
@@ -4936,6 +4935,7 @@ function applyDefaultInspectionSetting()
         local replicatedStorage = game:GetService("ReplicatedStorage")
         local blaster = replicatedStorage:FindFirstChild("Blaster")
         if not blaster then return 0 end
+
         local defaultAnimations = blaster:FindFirstChild("DefaultAnimations")
         local defaultInspect = defaultAnimations and defaultAnimations:FindFirstChild("Inspect")
         local defaultInspectId = defaultInspect and defaultInspect:IsA("Animation")
@@ -4943,20 +4943,38 @@ function applyDefaultInspectionSetting()
         if type(defaultInspectId) ~= "string" or defaultInspectId == "" then
             defaultInspectId = "rbxassetid://77653192250717"
         end
+
         local changedCount = 0
-        for _, skin in pairs(GUN_SKIN_TESTS) do
+        local capturedAnyOriginal = false
+        for skinId, skin in pairs(GUN_SKIN_TESTS) do
             if skin.rarity == "Mythic" and type(skin.viewModel) == "string" then
                 local viewModel = blaster:FindFirstChild(skin.viewModel, true)
                 local animations = viewModel and viewModel:FindFirstChild("Animations")
                 local inspectAnimation = animations and animations:FindFirstChild("Inspect")
                 if inspectAnimation and inspectAnimation:IsA("Animation") then
-                    if mythicInspectOriginalIds[inspectAnimation] == nil then
-                        mythicInspectOriginalIds[inspectAnimation] = inspectAnimation.AnimationId
+                    local originalId = mythicInspectOriginalIdsBySkin[skinId]
+
+                    -- Ignore a previously stored default ID: it is the override,
+                    -- not the Mythic's original animation. Capture only a genuine
+                    -- non-default template ID when no valid original is stored.
+                    if type(originalId) ~= "string" or originalId == "" or originalId == defaultInspectId then
+                        originalId = nil
+                        local currentId = inspectAnimation.AnimationId
+                        if type(currentId) == "string" and currentId ~= "" and currentId ~= defaultInspectId then
+                            originalId = currentId
+                            mythicInspectOriginalIdsBySkin[skinId] = currentId
+                            capturedAnyOriginal = true
+                        end
                     end
-                    local desiredId = enabled.DefaultInspection
-                        and defaultInspectId
-                        or mythicInspectOriginalIds[inspectAnimation]
-                    if inspectAnimation.AnimationId ~= desiredId then
+
+                    local desiredId
+                    if enabled.DefaultInspection then
+                        desiredId = defaultInspectId
+                    else
+                        desiredId = originalId
+                    end
+
+                    if desiredId and inspectAnimation.AnimationId ~= desiredId then
                         local writeOk = pcall(function()
                             inspectAnimation.AnimationId = desiredId
                         end)
@@ -4965,10 +4983,20 @@ function applyDefaultInspectionSetting()
                 end
             end
         end
+
+        -- Persist newly captured originals immediately, including when the toggle
+        -- is switched ON, before another script execution can replace the table.
+        if capturedAnyOriginal then
+            settingStore.MythicInspectOriginalIds = table.clone(mythicInspectOriginalIdsBySkin)
+            if type(saveSettings) == "function" then
+                pcall(saveSettings)
+            end
+        end
         return changedCount
     end)
     return ok and changed or 0
 end
+
 GUN_SKIN_ORDER = {"Batty", "BlackCat", "Blacktop", "Boo", "CandyCorn", "Chrome", "Cobweb", "Cookie", "Deagle", "DeagleFade", "Donut", "Exit", "Filigree", "FoodStickers", "GrandTourer", "Hearts", "Heritage", "HotRod", "Kryptek", "Kustom", "Learner", "Mint", "Camo", "Mummy", "NightDrive", "PinkCamo", "PinkGlitter", "Pizza", "Playtesters", "Spiky", "Taxi", "Tiger", "Toybox", "TrafficCone", "Woodland", "CandyCane", "Clockwork", "Fade", "Medic", "Frosty", "FullTank", "Gingerbread", "Hazard", "Ketchup", "Kringle", "Mustard", "Patrol", "GiftWrap", "Rally", "Reanimator", "Ronin", "Rudolph", "Scarecrow", "Scrapper", "TangledLights", "Sweater", "Undertaker", "Werewolf", "BigRig", "Cryo", "Dragster", "FinishLine", "GrapeSoda", "Ion", "Leaves", "Nutcracker", "Operator", "OrangeSoda", "Outbreak", "Peppermint", "Holly", "PresentWrap", "Sakura", "Silencer", "FirstSnow", "SnowyTree", "Vacancy", "Viper", "Water", "Banana", "Burrito", "Inferno", "Kinship", "Leviathan", "Tannenbaum", "SnowGlobe", "Sovereign", "Tempest", "Vampire", "Void", "Witch", "Zephyr", "Abyss", "Candy", "Carousel", "Catnap", "Cosmic", "Fish", "Hellfire", "Krampus", "MoonJelly", "Phantom", "Prismatic", "PumpkinKing", "Seraph", "SpecimenZero", "Starbearer"}
 -- Keep vaulted pistol finishes out of the main catalog list and show them
 -- together in the separate Exclusives section at the bottom of Gun Skins.
