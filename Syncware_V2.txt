@@ -150,12 +150,12 @@ end)
 
 local loadingInitialTween = TweenService:Create(
     loadingFill,
-    TweenInfo.new(0.65, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+    TweenInfo.new(1.4, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
     {Size = UDim2.fromScale(0.40, 1)}
 )
 local loadingInitialPercentTween = TweenService:Create(
     loadingPercentValue,
-    TweenInfo.new(0.65, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+    TweenInfo.new(1.4, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
     {Value = 40}
 )
 loadingInitialTween:Play()
@@ -163,19 +163,19 @@ loadingInitialPercentTween:Play()
 loadingInitialTween.Completed:Wait()
 
 -- Hold at 40% while the loading message animates.
-for i = 0, 4 do
+for i = 0, 5 do
     loadingText.Text = "Loading" .. string.rep(".", i % 4)
-    task.wait(0.6)
+    task.wait(0.85)
 end
 
 local loadingCompleteTween = TweenService:Create(
     loadingFill,
-    TweenInfo.new(1.25, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+    TweenInfo.new(2.4, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
     {Size = UDim2.fromScale(1, 1)}
 )
 local loadingCompletePercentTween = TweenService:Create(
     loadingPercentValue,
-    TweenInfo.new(1.25, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+    TweenInfo.new(2.4, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
     {Value = 100}
 )
 loadingCompleteTween:Play()
@@ -183,12 +183,15 @@ loadingCompletePercentTween:Play()
 loadingCompleteTween.Completed:Wait()
 loadingPercentConnection:Disconnect()
 loadingPercentValue:Destroy()
-loadingText.Text = "ACCOUNT RANK  •  " .. (isOwner and "CREATOR / OWNER" or "USER")
+loadingText.Text = "Welcome Back, " .. tostring(displayName) .. "."
+loadingText.TextColor3 = Color3.fromRGB(225, 214, 250)
+task.wait(2.0)
+loadingText.Text = isOwner and "You're ranked as Creator/Owner" or "You're ranked as User"
 loadingText.TextColor3 = Color3.fromRGB(205, 190, 245)
-task.wait(0.75)
+task.wait(2.0)
 loadingText.Text = "Loaded Syncware V2 Successfully!"
 loadingText.TextColor3 = Color3.fromRGB(190, 255, 205)
-task.wait(0.65)
+task.wait(1.8)
 loadingGui:Destroy()
 
 
@@ -6636,7 +6639,7 @@ do
     introTitle.Position = UDim2.fromOffset(79, 46)
     introTitle.Size = UDim2.new(1, -104, 0, 31)
     introTitle.Font = Enum.Font.GothamBold
-    introTitle.Text = "Welcome, " .. tostring(displayName)
+    introTitle.Text = "Welcome Back, " .. tostring(displayName) .. "."
     introTitle.TextColor3 = Color3.fromRGB(250, 247, 255)
     introTitle.TextSize = 22
     introTitle.TextTransparency = 1
@@ -6648,7 +6651,7 @@ do
     introSubtitle.Position = UDim2.fromOffset(26, 96)
     introSubtitle.Size = UDim2.new(1, -52, 0, 20)
     introSubtitle.Font = Enum.Font.Gotham
-    introSubtitle.Text = "Your workspace is ready. Let's get everything in place."
+    introSubtitle.Text = isOwner and "You're ranked as Creator/Owner" or "You're ranked as User"
     introSubtitle.TextColor3 = Color3.fromRGB(190, 181, 207)
     introSubtitle.TextSize = 10
     introSubtitle.TextTransparency = 1
@@ -6827,14 +6830,14 @@ do
 
     local accentTween = TweenService:Create(
         accentFill,
-        TweenInfo.new(1.45, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
+        TweenInfo.new(2.2, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
         {Size = UDim2.fromScale(1, 1)}
     )
     accentTween:Play()
     accentTween.Completed:Wait()
     status.Text = "ALL SET  •  OPENING YOUR WORKSPACE"
     status.TextColor3 = Color3.fromRGB(177, 230, 195)
-    task.wait(0.65)
+    task.wait(2.8)
 
     local fadeOut = TweenInfo.new(0.48, Enum.EasingStyle.Quint, Enum.EasingDirection.In)
     TweenService:Create(shade, fadeOut, {BackgroundTransparency = 1}):Play()
