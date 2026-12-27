@@ -1004,6 +1004,87 @@ function refreshPlayerBoardNames()
     end
 end
 
+-- Lobby profile card privacy: PlayerCard > Card > Info > PlayerName.
+-- This is a local display-only change and never edits the Roblox account name.
+lobbyPlayerCardOriginalNames = setmetatable({}, {__mode = "k"})
+lobbyPlayerCardNameConnections = setmetatable({}, {__mode = "k"})
+
+function shouldHideLobbyPlayerCardName()
+    -- Streamer Mode applies to all supported name displays; Hide Username
+    -- applies to the local player's own lobby card.
+    return enabled.StreamMode == true or enabled.HideUsername == true
+end
+
+function applyLobbyPlayerCardName(label)
+    if not label
+        or not (label:IsA("TextLabel") or label:IsA("TextButton"))
+        or not label.Parent then
+        return
+    end
+
+    if not lobbyPlayerCardNameConnections[label] then
+        lobbyPlayerCardNameConnections[label] =
+            label:GetPropertyChangedSignal("Text"):Connect(function()
+                if not label.Parent then return end
+
+                if shouldHideLobbyPlayerCardName() then
+                    local alias = getBoardAlias(LocalPlayer)
+                    if label.Text ~= alias then
+                        -- If the game refreshes the local card with a new
+                        -- real name, preserve that value before masking it.
+                        lobbyPlayerCardOriginalNames[label] = label.Text
+                        label.Text = alias
+                    end
+                elseif lobbyPlayerCardOriginalNames[label] ~= nil then
+                    -- Restore the exact text captured from this local card.
+                    local original = lobbyPlayerCardOriginalNames[label]
+                    if label.Text ~= original then
+                        label.Text = original
+                    end
+                    lobbyPlayerCardOriginalNames[label] = nil
+                end
+            end)
+    end
+
+    if shouldHideLobbyPlayerCardName() then
+        if lobbyPlayerCardOriginalNames[label] == nil then
+            lobbyPlayerCardOriginalNames[label] = label.Text
+        end
+        local alias = getBoardAlias(LocalPlayer)
+        if label.Text ~= alias then
+            label.Text = alias
+        end
+    elseif lobbyPlayerCardOriginalNames[label] ~= nil then
+        label.Text = lobbyPlayerCardOriginalNames[label]
+        lobbyPlayerCardOriginalNames[label] = nil
+    end
+end
+
+function refreshLobbyPlayerCardName()
+    -- The game's lobby card is created under LocalPlayer.PlayerGui.
+    if not PlayerGui or not PlayerGui.Parent then return end
+
+    for _, playerCard in ipairs(PlayerGui:GetDescendants()) do
+        if playerCard.Name == "PlayerCard" then
+            local card = playerCard:FindFirstChild("Card")
+            local info = card and card:FindFirstChild("Info")
+            local nameLabel = info and info:FindFirstChild("PlayerName")
+            if nameLabel and (nameLabel:IsA("TextLabel") or nameLabel:IsA("TextButton")) then
+                applyLobbyPlayerCardName(nameLabel)
+            end
+        end
+    end
+end
+
+-- The game may create or rebuild PlayerCard after the initial script load.
+PlayerGui.DescendantAdded:Connect(function(descendant)
+    if descendant.Name == "PlayerCard" or descendant.Name == "PlayerName" then
+        task.defer(refreshLobbyPlayerCardName)
+    end
+end)
+
+task.defer(refreshLobbyPlayerCardName)
+
 function restorePlayerBoardName(player)
     local nameLabel = getPlayerBoardNameLabel(player)
     if not nameLabel then return end
@@ -3420,6 +3501,7 @@ function addToggle(pageName, key, label, description, previewColor)
             if enabled.Medkits then scanAllMedkits() else clearCategory("Medkits") end
         elseif key == "StreamMode" or key == "HideUsername" then
             refreshPlayerBoardNames()
+            refreshLobbyPlayerCardName()
         elseif key == "InstantPrompt" then
             for prompt in pairs(originalPromptHoldDurations or {}) do
                 if prompt and prompt.Parent then applyInstantPrompt(prompt) end
@@ -4055,17 +4137,17 @@ addInfoCard("INTERFACE", "Glass UI enabled", "Customize theme colors, scale and 
 -- This is reapplied after theme changes and after the skin catalog is built,
 -- so dynamic selection refreshes cannot restore low-contrast muted text.
 function applyPageTextContrast()
-    local bright = Color3.fromRGB(255, 255, 255)
+    local bright = Color3.fromRGB(238, 234, 247)
     for _, pageName in ipairs({"Settings", "Gun Skins", "Knife Skins"}) do
         local page = pages[pageName]
         if page then
             for _, descendant in ipairs(page:GetDescendants()) do
                 if descendant:IsA("TextLabel") or descendant:IsA("TextButton") then
                     descendant.TextColor3 = bright
-                    descendant.TextTransparency = 0
+                    descendant.TextTransparency = 0.045
                     if descendant:IsA("TextButton") then
                         descendant.TextStrokeColor3 = Color3.fromRGB(16, 12, 24)
-                        descendant.TextStrokeTransparency = 0.78
+                        descendant.TextStrokeTransparency = 0.88
                     end
                 end
             end
@@ -5174,10 +5256,10 @@ function updateSkinButtonStates()
             button.BackgroundColor3 = selected
                 and mixColor(SPX_CARD, SPX_ACCENT, 0.32)
                 or mixColor(SPX_CARD, SPX_ACCENT, 0.08)
-            button.TextColor3 = Color3.fromRGB(255, 255, 255)
-            button.TextTransparency = 0
+            button.TextColor3 = Color3.fromRGB(238, 234, 247)
+            button.TextTransparency = 0.045
             button.TextStrokeColor3 = Color3.fromRGB(12, 10, 20)
-            button.TextStrokeTransparency = 0.82
+            button.TextStrokeTransparency = 0.88
         end
     end
 end
@@ -5385,10 +5467,10 @@ do
                 button.BackgroundColor3 = selected
                     and mixColor(SPX_CARD, SPX_ACCENT, 0.32)
                     or mixColor(SPX_CARD, SPX_ACCENT, 0.08)
-                button.TextColor3 = Color3.fromRGB(255, 255, 255)
-                button.TextTransparency = 0
+                button.TextColor3 = Color3.fromRGB(238, 234, 247)
+                button.TextTransparency = 0.045
                 button.TextStrokeColor3 = Color3.fromRGB(12, 10, 20)
-                button.TextStrokeTransparency = 0.82
+                button.TextStrokeTransparency = 0.88
             end
         end
     end
@@ -5519,6 +5601,40 @@ end
 
 -- Apply the shared contrast pass after both pages and all dynamic skin controls exist.
 applyPageTextContrast()
+
+-- Keep catalog labels softly bright if a later round/theme refresh rewrites them.
+-- A subtle off-white plus tiny transparency preserves the intended faded-glass look.
+local SKIN_LABEL_COLOR = Color3.fromRGB(238, 234, 247)
+local SKIN_LABEL_TRANSPARENCY = 0.045
+local skinTextGuardConnections = {}
+local function protectSkinButtonText(button)
+    if not button or not button:IsA("TextButton") or skinTextGuardConnections[button] then
+        return
+    end
+    local function restoreTextStyle()
+        if not button.Parent then return end
+        if button.TextColor3 ~= SKIN_LABEL_COLOR then
+            button.TextColor3 = SKIN_LABEL_COLOR
+        end
+        if button.TextTransparency ~= SKIN_LABEL_TRANSPARENCY then
+            button.TextTransparency = SKIN_LABEL_TRANSPARENCY
+        end
+        button.TextStrokeColor3 = Color3.fromRGB(12, 10, 20)
+        button.TextStrokeTransparency = 0.88
+    end
+    skinTextGuardConnections[button] = {
+        button:GetPropertyChangedSignal("TextColor3"):Connect(restoreTextStyle),
+        button:GetPropertyChangedSignal("TextTransparency"):Connect(restoreTextStyle)
+    }
+    restoreTextStyle()
+end
+
+for _, button in pairs(skinButtons) do
+    protectSkinButtonText(button)
+end
+for _, button in pairs(FISTS_SKIN_BUTTONS) do
+    protectSkinButtonText(button)
+end
 
 skinToolApplyConnections = setmetatable({}, {__mode = "k"})
 
