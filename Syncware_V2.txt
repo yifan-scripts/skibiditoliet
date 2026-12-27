@@ -34,6 +34,7 @@ end
 -- Resolve account display state for the intro and profile module.
 isOwner = LocalPlayer.UserId == OWNER_USER_ID
 displayName = LocalPlayer.Name == "xSaIvation" and "Yifan" or LocalPlayer.Name
+SYNCWARE_SESSION_STARTED = os.clock()
 
 -- Remember whether this account has used Syncware before.
 -- A per-user file survives script reruns and game rejoins when the runtime
@@ -3021,6 +3022,7 @@ activePage = nil
 
 tabInfo = {
     {"Overview", "overview", "Session overview and quick status"},
+    {"Diagnostics", "diagnostics", "Local runtime and session diagnostics"},
     {"Players", "players", "Player ESP and suspect detection"},
     {"Interaction", "interaction", "Proximity prompt utilities"},
     {"Items", "items", "Pickups and map objects"},
@@ -3034,9 +3036,6 @@ tabInfo = {
     {"Settings", "settings", "Theme settings and preferences"},
     {"Credits", "credits", "About Syncware"}
 }
-if LocalPlayer.UserId == OWNER_USER_ID then
-    table.insert(tabInfo, 2, {"Admin", "admin", "Local owner diagnostics"})
-end
 
 function createPage(name)
     local scroll = Instance.new("ScrollingFrame")
@@ -3132,10 +3131,12 @@ local function drawTabIcon(parent, kind)
     if kind == "overview" then
         iconBox(parent, 3, 3, 7, 7, 1); iconBox(parent, 12, 3, 7, 7, 1)
         iconBox(parent, 3, 12, 7, 7, 1); iconBox(parent, 12, 12, 7, 7, 1)
-    elseif kind == "admin" then
-        iconLine(parent, 11, 3, 13, 2, 0); iconLine(parent, 5, 6, 2, 9, 25)
-        iconLine(parent, 17, 6, 2, 9, -25); iconLine(parent, 11, 17, 13, 2, 0)
-        iconLine(parent, 11, 11, 2, 7, 45)
+    elseif kind == "diagnostics" then
+        iconLine(parent, 2, 12, 5, 0, 0)
+        iconLine(parent, 7, 12, 3, 6, -35)
+        iconLine(parent, 10, 18, 4, -12, 0)
+        iconLine(parent, 14, 6, 3, 6, 35)
+        iconLine(parent, 17, 12, 5, 0, 0)
     elseif kind == "players" then
         iconCircle(parent, 3, 3, 7, 7, 1.5); iconCircle(parent, 12, 4, 6, 6, 1.5)
         iconBox(parent, 1, 12, 12, 7, 4); iconBox(parent, 12, 13, 9, 6, 4)
@@ -3210,7 +3211,7 @@ local function drawTabIcon(parent, kind)
 end
 
 local navCategoryByName = {
-    Overview = "GENERAL", Players = "GENERAL", Admin = "GENERAL",
+    Overview = "GENERAL", Diagnostics = "GENERAL", Players = "GENERAL",
     Interaction = "GENERAL", Items = "GENERAL",
     ["Gun Skins"] = "SKIN CHANGER", ["Knife Skins"] = "SKIN CHANGER",
     World = "WORLD", Stands = "WORLD", Vaults = "WORLD",
@@ -3967,14 +3968,6 @@ do
     end)
 end
 
--- Admin is deliberately local-only. No fake global users or permanent logger.
-if pages.Admin then
-    addSection("Admin", "Owner Control Center", "Owner account verified by Roblox UserId.")
-    addSection("Admin", "Local diagnostics", "This LocalScript cannot securely enumerate users across servers or revoke another client's access.")
-    addSection("Admin", "Owner identity", "UserId: " .. tostring(LocalPlayer.UserId))
-    addSection("Admin", "Session", "Local session diagnostics only; no shared usage database is available.")
-end
-
 -- Give glass cards depth through a translucent surface wash and a small
 -- top-edge reflection. Avoid full-card outlines, which made the previous pass
 -- look like every panel had simply been traced.
@@ -4058,6 +4051,7 @@ function addInfoCard(titleText, valueText, detailText, accentColor)
     t.Parent = card
 
     local v = Instance.new("TextLabel")
+    v.Name = "InfoValue"
     v.BackgroundTransparency = 1
     v.Position = UDim2.fromOffset(12, 24)
     v.Size = UDim2.new(1, -24, 0, 22)
@@ -4132,6 +4126,26 @@ mapInfo.Parent = mapCard
 addInfoCard("FEATURES", "Independent controls", "Player, pickup, stand, vault and notification options.", Color3.fromRGB(105, 174, 190))
 addInfoCard("DETECTION RULES", "2 / 3 collection threshold", "Provisional at 2 collections; confirmed at 3.", Color3.fromRGB(210, 165, 105))
 addInfoCard("INTERFACE", "Glass UI enabled", "Customize theme colors, scale and display preferences in Settings.", Color3.fromRGB(155, 145, 205))
+sessionInfoCard = addInfoCard("SESSION DURATION", "00:00:00", "Time since this Syncware run started.", Color3.fromRGB(115, 180, 160))
+sessionInfoValue = sessionInfoCard and sessionInfoCard:FindFirstChild("InfoValue")
+if sessionInfoValue then
+    task.spawn(function()
+        while sessionInfoValue.Parent do
+            local elapsed = math.max(0, math.floor(os.clock() - SYNCWARE_SESSION_STARTED))
+            local hours = math.floor(elapsed / 3600)
+            local minutes = math.floor((elapsed % 3600) / 60)
+            local seconds = elapsed % 60
+            sessionInfoValue.Text = string.format("%02d:%02d:%02d", hours, minutes, seconds)
+            task.wait(1)
+        end
+    end)
+end
+
+addSection("Diagnostics", "Local runtime", "Information about this Syncware instance only.")
+addSection("Diagnostics", "Player", "Username: " .. tostring(LocalPlayer.Name))
+addSection("Diagnostics", "User ID", tostring(LocalPlayer.UserId))
+addSection("Diagnostics", "Game ID", tostring(game.GameId))
+addSection("Diagnostics", "Session", "Elapsed time is displayed on the Overview page. No cross-server user tracking is active.")
 
 -- Persistent high-contrast text styling for the two dark-background pages.
 -- This is reapplied after theme changes and after the skin catalog is built,
