@@ -2659,10 +2659,10 @@ glassDepthGradient.Parent = glassDepthLayer
 
 glassTopReflection = Instance.new("Frame")
 glassTopReflection.Name = "GlassTopReflection"
-glassTopReflection.Position = UDim2.fromOffset(18, 2)
-glassTopReflection.Size = UDim2.new(0.58, -18, 0, 5)
-glassTopReflection.BackgroundColor3 = Color3.fromRGB(239, 231, 255)
-glassTopReflection.BackgroundTransparency = 0.58
+glassTopReflection.Position = UDim2.fromOffset(28, 2)
+glassTopReflection.Size = UDim2.new(0.42, -28, 0, 8)
+glassTopReflection.BackgroundColor3 = Color3.fromRGB(210, 202, 238)
+glassTopReflection.BackgroundTransparency = 0.88
 glassTopReflection.BorderSizePixel = 0
 glassTopReflection.Active = false
 glassTopReflection.ZIndex = panel.ZIndex
@@ -2671,8 +2671,9 @@ Instance.new("UICorner", glassTopReflection).CornerRadius = UDim.new(1, 0)
 glassReflectionGradient = Instance.new("UIGradient")
 glassReflectionGradient.Transparency = NumberSequence.new({
     NumberSequenceKeypoint.new(0, 1),
-    NumberSequenceKeypoint.new(0.18, 0.25),
-    NumberSequenceKeypoint.new(0.72, 0.48),
+    NumberSequenceKeypoint.new(0.20, 0.82),
+    NumberSequenceKeypoint.new(0.50, 0.94),
+    NumberSequenceKeypoint.new(0.82, 0.86),
     NumberSequenceKeypoint.new(1, 1)
 })
 glassReflectionGradient.Parent = glassTopReflection
@@ -4055,7 +4056,6 @@ addInfoCard("INTERFACE", "Glass UI enabled", "Customize theme colors, scale and 
 -- so dynamic selection refreshes cannot restore low-contrast muted text.
 function applyPageTextContrast()
     local bright = Color3.fromRGB(255, 255, 255)
-    local soft = Color3.fromRGB(232, 226, 242)
     for _, pageName in ipairs({"Settings", "Gun Skins", "Knife Skins"}) do
         local page = pages[pageName]
         if page then
@@ -4171,28 +4171,12 @@ function applyGlassSettings()
             NumberSequenceKeypoint.new(1, 0.02)
         })
 
-        -- A narrow specular reflection catches the top edge like polished glass.
-        local glint = surface:FindFirstChild("GlassSurfaceGlint")
-        if not glint then
-            glint = Instance.new("Frame")
-            glint.Name = "GlassSurfaceGlint"
-            glint.BackgroundColor3 = Color3.fromRGB(239, 234, 255)
-            glint.BackgroundTransparency = 0.68
-            glint.BorderSizePixel = 0
-            glint.Position = UDim2.fromOffset(12, 2)
-            glint.Size = UDim2.new(0.38, -12, 0, 2)
-            glint.Active = false
-            glint.ZIndex = surface.ZIndex + 1
-            glint.Parent = surface
-            Instance.new("UICorner", glint).CornerRadius = UDim.new(1, 0)
-            local glintFade = Instance.new("UIGradient")
-            glintFade.Transparency = NumberSequence.new({
-                NumberSequenceKeypoint.new(0, 1),
-                NumberSequenceKeypoint.new(0.18, 0.18),
-                NumberSequenceKeypoint.new(0.82, 0.34),
-                NumberSequenceKeypoint.new(1, 1)
-            })
-            glintFade.Parent = glint
+        -- Do not add a narrow white glint to every card. Repeated glints
+        -- read as horizontal white streaks across the skin catalog. The
+        -- surface gradient above provides the glass sheen more naturally.
+        local oldGlint = surface:FindFirstChild("GlassSurfaceGlint")
+        if oldGlint then
+            oldGlint:Destroy()
         end
     end
 
@@ -5191,6 +5175,9 @@ function updateSkinButtonStates()
                 and mixColor(SPX_CARD, SPX_ACCENT, 0.32)
                 or mixColor(SPX_CARD, SPX_ACCENT, 0.08)
             button.TextColor3 = Color3.fromRGB(255, 255, 255)
+            button.TextTransparency = 0
+            button.TextStrokeColor3 = Color3.fromRGB(12, 10, 20)
+            button.TextStrokeTransparency = 0.82
         end
     end
 end
@@ -5399,6 +5386,9 @@ do
                     and mixColor(SPX_CARD, SPX_ACCENT, 0.32)
                     or mixColor(SPX_CARD, SPX_ACCENT, 0.08)
                 button.TextColor3 = Color3.fromRGB(255, 255, 255)
+                button.TextTransparency = 0
+                button.TextStrokeColor3 = Color3.fromRGB(12, 10, 20)
+                button.TextStrokeTransparency = 0.82
             end
         end
     end
