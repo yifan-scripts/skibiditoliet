@@ -30,81 +30,133 @@ loadingGui.Name = "SyncwareLoading"
 loadingGui.ResetOnSpawn = false
 loadingGui.IgnoreGuiInset = true
 loadingGui.DisplayOrder = 999999
+loadingGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 loadingGui.Parent = PlayerGui
 
+loadingShade = Instance.new("Frame")
+loadingShade.Name = "LoadingShade"
+loadingShade.Size = UDim2.fromScale(1, 1)
+loadingShade.BackgroundColor3 = Color3.fromRGB(5, 4, 10)
+loadingShade.BackgroundTransparency = 0.22
+loadingShade.BorderSizePixel = 0
+loadingShade.Parent = loadingGui
+
 loadingCard = Instance.new("Frame")
+loadingCard.Name = "LoadingCard"
 loadingCard.AnchorPoint = Vector2.new(0.5, 0.5)
-loadingCard.Position = UDim2.fromScale(0.5, 0.5)
-loadingCard.Size = UDim2.fromOffset(330, 166)
-loadingCard.BackgroundColor3 = Color3.fromRGB(20, 16, 29)
+loadingCard.Position = UDim2.fromScale(0.5, 0.52)
+loadingCard.Size = UDim2.fromOffset(430, 210)
+loadingCard.BackgroundColor3 = Color3.fromRGB(19, 16, 29)
+loadingCard.BackgroundTransparency = 0.08
 loadingCard.BorderSizePixel = 0
 loadingCard.Parent = loadingGui
-Instance.new("UICorner", loadingCard).CornerRadius = UDim.new(0, 16)
+Instance.new("UICorner", loadingCard).CornerRadius = UDim.new(0, 20)
+
+loadingCardGradient = Instance.new("UIGradient")
+loadingCardGradient.Rotation = 22
+loadingCardGradient.Color = ColorSequence.new({
+    ColorSequenceKeypoint.new(0, Color3.fromRGB(39, 27, 57)),
+    ColorSequenceKeypoint.new(0.52, Color3.fromRGB(22, 19, 34)),
+    ColorSequenceKeypoint.new(1, Color3.fromRGB(14, 22, 35))
+})
+loadingCardGradient.Parent = loadingCard
 
 loadingStroke = Instance.new("UIStroke")
-loadingStroke.Color = Color3.fromRGB(142, 94, 235)
-loadingStroke.Transparency = 0.2
-loadingStroke.Thickness = 1.5
+loadingStroke.Color = Color3.fromRGB(153, 111, 255)
+loadingStroke.Transparency = 0.24
+loadingStroke.Thickness = 1.25
 loadingStroke.Parent = loadingCard
+
+loadingTopLine = Instance.new("Frame")
+loadingTopLine.Position = UDim2.fromOffset(20, 0)
+loadingTopLine.Size = UDim2.new(1, -40, 0, 2)
+loadingTopLine.BackgroundColor3 = Color3.fromRGB(171, 130, 255)
+loadingTopLine.BorderSizePixel = 0
+loadingTopLine.Parent = loadingCard
+Instance.new("UICorner", loadingTopLine).CornerRadius = UDim.new(1, 0)
+
+loadingEmblem = Instance.new("Frame")
+loadingEmblem.Position = UDim2.fromOffset(25, 25)
+loadingEmblem.Size = UDim2.fromOffset(42, 42)
+loadingEmblem.BackgroundColor3 = Color3.fromRGB(117, 79, 190)
+loadingEmblem.BackgroundTransparency = 0.12
+loadingEmblem.BorderSizePixel = 0
+loadingEmblem.Parent = loadingCard
+Instance.new("UICorner", loadingEmblem).CornerRadius = UDim.new(0, 13)
+
+loadingEmblemStroke = Instance.new("UIStroke")
+loadingEmblemStroke.Color = Color3.fromRGB(194, 164, 255)
+loadingEmblemStroke.Transparency = 0.38
+loadingEmblemStroke.Thickness = 1
+loadingEmblemStroke.Parent = loadingEmblem
+
+loadingEmblemText = Instance.new("TextLabel")
+loadingEmblemText.BackgroundTransparency = 1
+loadingEmblemText.Size = UDim2.fromScale(1, 1)
+loadingEmblemText.Font = Enum.Font.GothamBlack
+loadingEmblemText.Text = "S"
+loadingEmblemText.TextColor3 = Color3.fromRGB(255, 250, 255)
+loadingEmblemText.TextSize = 23
+loadingEmblemText.Parent = loadingEmblem
 
 loadingTitle = Instance.new("TextLabel")
 loadingTitle.BackgroundTransparency = 1
-loadingTitle.Position = UDim2.fromOffset(18, 12)
-loadingTitle.Size = UDim2.new(1, -36, 0, 32)
+loadingTitle.Position = UDim2.fromOffset(80, 26)
+loadingTitle.Size = UDim2.new(1, -170, 0, 15)
 loadingTitle.Font = Enum.Font.GothamBold
-loadingTitle.Text = "SYNCWARE V2"
-loadingTitle.TextColor3 = Color3.fromRGB(245, 240, 255)
-loadingTitle.TextSize = 22
+loadingTitle.Text = "SYNCWARE  /  VERSION 02"
+loadingTitle.TextColor3 = Color3.fromRGB(177, 146, 245)
+loadingTitle.TextSize = 9
 loadingTitle.TextXAlignment = Enum.TextXAlignment.Left
 loadingTitle.Parent = loadingCard
 
 loadingText = Instance.new("TextLabel")
 loadingText.BackgroundTransparency = 1
-loadingText.Position = UDim2.fromOffset(18, 48)
-loadingText.Size = UDim2.new(1, -36, 0, 22)
-loadingText.Font = Enum.Font.Gotham
-loadingText.Text = "Checking game compatibility..."
-loadingText.TextColor3 = Color3.fromRGB(190, 178, 210)
-loadingText.TextSize = 12
+loadingText.Position = UDim2.fromOffset(80, 45)
+loadingText.Size = UDim2.new(1, -170, 0, 29)
+loadingText.Font = Enum.Font.GothamBold
+loadingText.Text = "Preparing your interface..."
+loadingText.TextColor3 = Color3.fromRGB(250, 247, 255)
+loadingText.TextSize = 19
 loadingText.TextXAlignment = Enum.TextXAlignment.Left
 loadingText.Parent = loadingCard
 
 loadingTrack = Instance.new("Frame")
-loadingTrack.Position = UDim2.fromOffset(18, 91)
-loadingTrack.Size = UDim2.new(1, -36, 0, 8)
-loadingTrack.BackgroundColor3 = Color3.fromRGB(48, 39, 61)
+loadingTrack.Position = UDim2.fromOffset(26, 126)
+loadingTrack.Size = UDim2.new(1, -52, 0, 5)
+loadingTrack.BackgroundColor3 = Color3.fromRGB(54, 44, 70)
 loadingTrack.BorderSizePixel = 0
 loadingTrack.Parent = loadingCard
 Instance.new("UICorner", loadingTrack).CornerRadius = UDim.new(1, 0)
 
 loadingFill = Instance.new("Frame")
 loadingFill.Size = UDim2.fromScale(0, 1)
-loadingFill.BackgroundColor3 = Color3.fromRGB(164, 112, 255)
+loadingFill.BackgroundColor3 = Color3.fromRGB(177, 137, 255)
 loadingFill.BorderSizePixel = 0
 loadingFill.Parent = loadingTrack
 Instance.new("UICorner", loadingFill).CornerRadius = UDim.new(1, 0)
 
-loadingCredit = Instance.new("TextLabel")
-loadingCredit.BackgroundTransparency = 1
-loadingCredit.Position = UDim2.fromOffset(18, 136)
-loadingCredit.Size = UDim2.new(1, -36, 0, 20)
-loadingCredit.Font = Enum.Font.Gotham
-loadingCredit.Text = "Made by Yifan"
-loadingCredit.TextColor3 = Color3.fromRGB(135, 123, 155)
-loadingCredit.TextSize = 10
-loadingCredit.TextXAlignment = Enum.TextXAlignment.Left
-loadingCredit.Parent = loadingCard
-
 loadingPercent = Instance.new("TextLabel")
 loadingPercent.BackgroundTransparency = 1
-loadingPercent.Position = UDim2.fromOffset(18, 104)
-loadingPercent.Size = UDim2.new(1, -36, 0, 20)
+loadingPercent.Position = UDim2.fromOffset(26, 139)
+loadingPercent.Size = UDim2.new(1, -52, 0, 18)
 loadingPercent.Font = Enum.Font.GothamSemibold
 loadingPercent.Text = "0%"
 loadingPercent.TextColor3 = Color3.fromRGB(220, 207, 245)
-loadingPercent.TextSize = 11
+loadingPercent.TextSize = 10
 loadingPercent.TextXAlignment = Enum.TextXAlignment.Center
 loadingPercent.Parent = loadingCard
+
+loadingCredit = Instance.new("TextLabel")
+loadingCredit.BackgroundTransparency = 1
+loadingCredit.Position = UDim2.fromOffset(26, 181)
+loadingCredit.Size = UDim2.new(1, -52, 0, 12)
+loadingCredit.Font = Enum.Font.GothamMedium
+loadingCredit.Text = "SYNCWARE V2  •  SESSION INITIALIZING"
+loadingCredit.TextColor3 = Color3.fromRGB(133, 124, 151)
+loadingCredit.TextSize = 8
+loadingCredit.TextXAlignment = Enum.TextXAlignment.Left
+loadingCredit.Parent = loadingCard
 
 if game.GameId ~= SUPPORTED_GAME_ID then
     loadingText.Text = "Loaded Unsuccessful  •  Game Not Supported"
@@ -118,8 +170,8 @@ end
 
 avatarImage = Instance.new("ImageLabel")
 avatarImage.BackgroundTransparency = 1
-avatarImage.Size = UDim2.fromOffset(38, 38)
-avatarImage.Position = UDim2.new(1, -56, 0, 10)
+avatarImage.Size = UDim2.fromOffset(30, 30)
+avatarImage.Position = UDim2.new(1, -52, 0, 25)
 avatarImage.Parent = loadingCard
 Instance.new("UICorner", avatarImage).CornerRadius = UDim.new(1, 0)
 
@@ -182,48 +234,54 @@ end)
 
 local loadingInitialTween = TweenService:Create(
     loadingFill,
-    TweenInfo.new(1.4, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+    TweenInfo.new(0.65, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
     {Size = UDim2.fromScale(0.40, 1)}
 )
 local loadingInitialPercentTween = TweenService:Create(
     loadingPercentValue,
-    TweenInfo.new(1.4, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+    TweenInfo.new(0.65, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
     {Value = 40}
 )
 loadingInitialTween:Play()
 loadingInitialPercentTween:Play()
 loadingInitialTween.Completed:Wait()
 
--- Hold at 40% while the loading message animates.
-for i = 0, 5 do
-    loadingText.Text = "Loading" .. string.rep(".", i % 4)
-    task.wait(0.85)
-end
+-- Keep the loading dots cycling until the progress bar reaches 100%.
+loadingAnimationFinished = false
+task.spawn(function()
+    local dotCount = 1
+    while not loadingAnimationFinished do
+        loadingText.Text = "Loading" .. string.rep(".", dotCount)
+        dotCount = (dotCount % 3) + 1
+        task.wait(0.28)
+    end
+end)
 
 local loadingCompleteTween = TweenService:Create(
     loadingFill,
-    TweenInfo.new(2.4, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+    TweenInfo.new(0.9, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
     {Size = UDim2.fromScale(1, 1)}
 )
 local loadingCompletePercentTween = TweenService:Create(
     loadingPercentValue,
-    TweenInfo.new(2.4, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
+    TweenInfo.new(0.9, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
     {Value = 100}
 )
 loadingCompleteTween:Play()
 loadingCompletePercentTween:Play()
 loadingCompleteTween.Completed:Wait()
+loadingAnimationFinished = true
 loadingPercentConnection:Disconnect()
 loadingPercentValue:Destroy()
 loadingText.Text = welcomeGreeting .. tostring(displayName) .. "."
 loadingText.TextColor3 = Color3.fromRGB(225, 214, 250)
-task.wait(2.0)
+task.wait(0.65)
 loadingText.Text = isOwner and "You're ranked as Creator/Owner" or "You're ranked as User"
 loadingText.TextColor3 = Color3.fromRGB(205, 190, 245)
-task.wait(2.0)
+task.wait(0.45)
 loadingText.Text = "Loaded Syncware V2 Successfully!"
 loadingText.TextColor3 = Color3.fromRGB(190, 255, 205)
-task.wait(1.8)
+task.wait(0.45)
 loadingGui:Destroy()
 
 
@@ -6912,7 +6970,7 @@ do
     accentTween.Completed:Wait()
     status.Text = "ALL SET  •  OPENING YOUR WORKSPACE"
     status.TextColor3 = Color3.fromRGB(177, 230, 195)
-    task.wait(2.8)
+    task.wait(3.8)
 
     local fadeOut = TweenInfo.new(0.48, Enum.EasingStyle.Quint, Enum.EasingDirection.In)
     TweenService:Create(shade, fadeOut, {BackgroundTransparency = 1}):Play()
