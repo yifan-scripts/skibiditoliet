@@ -4126,67 +4126,74 @@ function applyGlassSettings()
     end
     sidebar.BackgroundTransparency = math.clamp(glassTransparency + 0.05, 0, 0.9)
     topBar.BackgroundTransparency = math.clamp(glassTransparency + 0.03, 0, 0.9)
-    panelOutline.Transparency = math.clamp(1 - glassBorderOpacity, 0.28, 0.92)
-    panelOutline.Thickness = 1.15
+    panelOutline.Transparency = math.clamp(1 - glassBorderOpacity, 0.55, 0.92)
+    panelOutline.Thickness = 0.9
     floatingStroke.Transparency = 1 - glassBorderOpacity
 
     local function styleGlassSurface(surface, strokeName, tintAmount, accentColor)
         if not surface or not surface.Parent then return end
-        local edge = surface:FindFirstChild(strokeName)
-        if not edge then
-            edge = Instance.new("UIStroke")
-            edge.Name = strokeName
-            edge.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-            edge.Parent = surface
+
+        -- Remove the stacked perimeter strokes from the previous pass. They
+        -- made every card read as a traced rectangle instead of a glass slab.
+        for _, oldName in ipairs({strokeName, "GlassOuterRim", "GlassInnerRim"}) do
+            local oldEdge = surface:FindFirstChild(oldName)
+            if oldEdge and oldEdge:IsA("UIStroke") then
+                oldEdge:Destroy()
+            end
         end
+
         local surfaceAccent = accentColor or primaryThemeColor or SPX_ACCENT
-        edge.Color = mixColor(Color3.fromRGB(224, 216, 255), surfaceAccent, 0.34)
-        edge.Thickness = 1.35
-        edge.Transparency = math.clamp(1 - glassBorderOpacity * 0.82, 0.24, 0.84)
+        local base = surface.BackgroundColor3
+        local upper = mixColor(base, surfaceAccent, (tintAmount or 0.10) + 0.10)
+        local lower = mixColor(base, Color3.fromRGB(7, 8, 18), 0.34)
 
-        -- A broad, translucent outer rim gives the corners visible physical depth.
-        local outerRim = surface:FindFirstChild("GlassOuterRim")
-        if not outerRim then
-            outerRim = Instance.new("UIStroke")
-            outerRim.Name = "GlassOuterRim"
-            outerRim.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-            outerRim.Parent = surface
-        end
-        outerRim.Color = mixColor(Color3.fromRGB(205, 195, 255), surfaceAccent, 0.52)
-        outerRim.Thickness = 3.1
-        outerRim.Transparency = math.clamp(0.86 - glassBorderOpacity * 0.22, 0.58, 0.84)
-
-        -- A fine pale inner rim simulates the light catching the inside bevel.
-        local innerRim = surface:FindFirstChild("GlassInnerRim")
-        if not innerRim then
-            innerRim = Instance.new("UIStroke")
-            innerRim.Name = "GlassInnerRim"
-            innerRim.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-            innerRim.Parent = surface
-        end
-        innerRim.Color = Color3.fromRGB(238, 232, 255)
-        innerRim.Thickness = 0.7
-        innerRim.Transparency = math.clamp(0.48 - glassBorderOpacity * 0.16, 0.28, 0.48)
-
+        -- The glass thickness is carried by the surface shading itself:
+        -- a pale upper bevel rolls into a darker lower edge, with no card outline.
         local gradient = surface:FindFirstChild("GlassSurfaceGradient") or surface:FindFirstChildOfClass("UIGradient")
         if not gradient then
             gradient = Instance.new("UIGradient")
             gradient.Name = "GlassSurfaceGradient"
             gradient.Parent = surface
         end
-        gradient.Rotation = 90
-        local upper = mixColor(surface.BackgroundColor3, surfaceAccent, (tintAmount or 0.10) + 0.05)
-        local lower = mixColor(surface.BackgroundColor3, Color3.fromRGB(7, 6, 15), 0.28)
+        gradient.Rotation = 105
         gradient.Color = ColorSequence.new({
-            ColorSequenceKeypoint.new(0, upper),
-            ColorSequenceKeypoint.new(0.42, mixColor(upper, Color3.fromRGB(255, 255, 255), 0.045)),
-            ColorSequenceKeypoint.new(1, lower)
+            ColorSequenceKeypoint.new(0, mixColor(upper, Color3.fromRGB(238, 232, 255), 0.20)),
+            ColorSequenceKeypoint.new(0.16, upper),
+            ColorSequenceKeypoint.new(0.48, mixColor(base, surfaceAccent, 0.08)),
+            ColorSequenceKeypoint.new(0.82, lower),
+            ColorSequenceKeypoint.new(1, mixColor(lower, Color3.fromRGB(4, 5, 12), 0.30))
         })
         gradient.Transparency = NumberSequence.new({
-            NumberSequenceKeypoint.new(0, 0.04),
-            NumberSequenceKeypoint.new(0.52, 0.16),
-            NumberSequenceKeypoint.new(1, 0.38)
+            NumberSequenceKeypoint.new(0, 0.02),
+            NumberSequenceKeypoint.new(0.18, 0.10),
+            NumberSequenceKeypoint.new(0.52, 0.22),
+            NumberSequenceKeypoint.new(0.84, 0.08),
+            NumberSequenceKeypoint.new(1, 0.02)
         })
+
+        -- A narrow specular reflection catches the top edge like polished glass.
+        local glint = surface:FindFirstChild("GlassSurfaceGlint")
+        if not glint then
+            glint = Instance.new("Frame")
+            glint.Name = "GlassSurfaceGlint"
+            glint.BackgroundColor3 = Color3.fromRGB(239, 234, 255)
+            glint.BackgroundTransparency = 0.68
+            glint.BorderSizePixel = 0
+            glint.Position = UDim2.fromOffset(12, 2)
+            glint.Size = UDim2.new(0.38, -12, 0, 2)
+            glint.Active = false
+            glint.ZIndex = surface.ZIndex + 1
+            glint.Parent = surface
+            Instance.new("UICorner", glint).CornerRadius = UDim.new(1, 0)
+            local glintFade = Instance.new("UIGradient")
+            glintFade.Transparency = NumberSequence.new({
+                NumberSequenceKeypoint.new(0, 1),
+                NumberSequenceKeypoint.new(0.18, 0.18),
+                NumberSequenceKeypoint.new(0.82, 0.34),
+                NumberSequenceKeypoint.new(1, 1)
+            })
+            glintFade.Parent = glint
+        end
     end
 
     styleGlassSurface(panel, "GlassEdge", 0.16, mixColor(primaryThemeColor or SPX_ACCENT, secondaryThemeColor or SPX_ACCENT, 0.42))
