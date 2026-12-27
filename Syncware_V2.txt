@@ -2628,6 +2628,55 @@ glassTintGradient.Transparency = NumberSequence.new({
 })
 glassTintGradient.Parent = glassTintLayer
 
+-- Physical-glass illusion: broad, softly shaded edge depth and a restrained
+-- specular reflection. These are surface treatments, not extra perimeter strokes.
+glassDepthLayer = Instance.new("Frame")
+glassDepthLayer.Name = "GlassDepthLayer"
+glassDepthLayer.Position = UDim2.fromOffset(2, 2)
+glassDepthLayer.Size = UDim2.new(1, -4, 1, -4)
+glassDepthLayer.BackgroundColor3 = Color3.fromRGB(174, 151, 235)
+glassDepthLayer.BackgroundTransparency = 0.91
+glassDepthLayer.BorderSizePixel = 0
+glassDepthLayer.Active = false
+glassDepthLayer.ZIndex = panel.ZIndex
+glassDepthLayer.Parent = panel
+Instance.new("UICorner", glassDepthLayer).CornerRadius = UDim.new(0, 20)
+glassDepthGradient = Instance.new("UIGradient")
+glassDepthGradient.Rotation = 105
+glassDepthGradient.Color = ColorSequence.new({
+    ColorSequenceKeypoint.new(0, Color3.fromRGB(224, 215, 255)),
+    ColorSequenceKeypoint.new(0.22, Color3.fromRGB(125, 111, 177)),
+    ColorSequenceKeypoint.new(0.58, Color3.fromRGB(42, 37, 65)),
+    ColorSequenceKeypoint.new(1, Color3.fromRGB(13, 15, 28))
+})
+glassDepthGradient.Transparency = NumberSequence.new({
+    NumberSequenceKeypoint.new(0, 0.34),
+    NumberSequenceKeypoint.new(0.16, 0.78),
+    NumberSequenceKeypoint.new(0.62, 0.93),
+    NumberSequenceKeypoint.new(1, 0.48)
+})
+glassDepthGradient.Parent = glassDepthLayer
+
+glassTopReflection = Instance.new("Frame")
+glassTopReflection.Name = "GlassTopReflection"
+glassTopReflection.Position = UDim2.fromOffset(18, 2)
+glassTopReflection.Size = UDim2.new(0.58, -18, 0, 5)
+glassTopReflection.BackgroundColor3 = Color3.fromRGB(239, 231, 255)
+glassTopReflection.BackgroundTransparency = 0.58
+glassTopReflection.BorderSizePixel = 0
+glassTopReflection.Active = false
+glassTopReflection.ZIndex = panel.ZIndex
+glassTopReflection.Parent = panel
+Instance.new("UICorner", glassTopReflection).CornerRadius = UDim.new(1, 0)
+glassReflectionGradient = Instance.new("UIGradient")
+glassReflectionGradient.Transparency = NumberSequence.new({
+    NumberSequenceKeypoint.new(0, 1),
+    NumberSequenceKeypoint.new(0.18, 0.25),
+    NumberSequenceKeypoint.new(0.72, 0.48),
+    NumberSequenceKeypoint.new(1, 1)
+})
+glassReflectionGradient.Parent = glassTopReflection
+
 sidebar = Instance.new("Frame")
 sidebar.Size = UDim2.new(0, 190, 1, -16)
 sidebar.Position = UDim2.fromOffset(8, 8)
@@ -2719,7 +2768,7 @@ profileDisplayName.Parent = profileCard
 profileRoleBadge = Instance.new("Frame")
 profileRoleBadge.Name = "RoleBadge"
 profileRoleBadge.AnchorPoint = Vector2.new(0, 0.5)
-profileRoleBadge.Position = UDim2.fromOffset(124, 26)
+profileRoleBadge.Position = UDim2.fromOffset(116, 26)
 profileRoleBadge.Size = UDim2.fromOffset(isOwner and 57 or 49, 17)
 profileRoleBadge.BackgroundColor3 = isOwner and Color3.fromRGB(103, 75, 158) or Color3.fromRGB(67, 72, 88)
 profileRoleBadge.BackgroundTransparency = 0.16
@@ -2766,7 +2815,7 @@ task.defer(function()
     if profileDisplayName.Parent and profileRoleBadge.Parent then
         local nameWidth = profileDisplayName.TextBounds.X
         profileRoleBadge.Position = UDim2.fromOffset(
-            math.clamp(70 + nameWidth + 7, 122, 160),
+            math.clamp(70 + nameWidth - 1, 114, 152),
             26
         )
     end
@@ -3843,6 +3892,55 @@ if pages.Admin then
     addSection("Admin", "Session", "Local session diagnostics only; no shared usage database is available.")
 end
 
+-- Give glass cards depth through a translucent surface wash and a small
+-- top-edge reflection. Avoid full-card outlines, which made the previous pass
+-- look like every panel had simply been traced.
+function applyGlassSurface(card, cornerRadius)
+    local wash = Instance.new("Frame")
+    wash.Name = "GlassSurfaceWash"
+    wash.Size = UDim2.fromScale(1, 1)
+    wash.BackgroundColor3 = Color3.fromRGB(139, 116, 194)
+    wash.BackgroundTransparency = 0.91
+    wash.BorderSizePixel = 0
+    wash.Active = false
+    wash.ZIndex = card.ZIndex
+    wash.Parent = card
+    Instance.new("UICorner", wash).CornerRadius = UDim.new(0, cornerRadius or 10)
+    local washGradient = Instance.new("UIGradient")
+    washGradient.Rotation = 90
+    washGradient.Color = ColorSequence.new({
+        ColorSequenceKeypoint.new(0, Color3.fromRGB(220, 211, 255)),
+        ColorSequenceKeypoint.new(0.35, Color3.fromRGB(107, 91, 153)),
+        ColorSequenceKeypoint.new(1, Color3.fromRGB(24, 25, 43))
+    })
+    washGradient.Transparency = NumberSequence.new({
+        NumberSequenceKeypoint.new(0, 0.42),
+        NumberSequenceKeypoint.new(0.42, 0.86),
+        NumberSequenceKeypoint.new(1, 0.58)
+    })
+    washGradient.Parent = wash
+
+    local glint = Instance.new("Frame")
+    glint.Name = "GlassTopGlint"
+    glint.Position = UDim2.fromOffset(12, 1)
+    glint.Size = UDim2.new(0.42, -12, 0, 2)
+    glint.BackgroundColor3 = Color3.fromRGB(239, 232, 255)
+    glint.BackgroundTransparency = 0.58
+    glint.BorderSizePixel = 0
+    glint.Active = false
+    glint.ZIndex = card.ZIndex
+    glint.Parent = card
+    Instance.new("UICorner", glint).CornerRadius = UDim.new(1, 0)
+    local glintGradient = Instance.new("UIGradient")
+    glintGradient.Transparency = NumberSequence.new({
+        NumberSequenceKeypoint.new(0, 1),
+        NumberSequenceKeypoint.new(0.22, 0.2),
+        NumberSequenceKeypoint.new(0.82, 0.45),
+        NumberSequenceKeypoint.new(1, 1)
+    })
+    glintGradient.Parent = glint
+end
+
 -- Overview dashboard cards: compact, grouped information without fabricated live stats.
 function addInfoCard(titleText, valueText, detailText, accentColor)
     local card = Instance.new("Frame")
@@ -3853,6 +3951,7 @@ function addInfoCard(titleText, valueText, detailText, accentColor)
     card.Parent = pages.Overview
     table.insert(glassCardFrames, card)
     Instance.new("UICorner", card).CornerRadius = UDim.new(0, 10)
+    applyGlassSurface(card, 10)
 
     local edge = Instance.new("Frame")
     edge.Name = "AccentEdge"
@@ -3916,6 +4015,7 @@ mapCard.BorderSizePixel = 0
 mapCard.Parent = pages.Overview
 table.insert(glassCardFrames, mapCard)
 Instance.new("UICorner", mapCard).CornerRadius = UDim.new(0, 10)
+applyGlassSurface(mapCard, 10)
 local mapEdge = Instance.new("Frame")
 mapEdge.BackgroundColor3 = Color3.fromRGB(111, 174, 220)
 mapEdge.BorderSizePixel = 0
