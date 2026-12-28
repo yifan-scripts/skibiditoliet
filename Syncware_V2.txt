@@ -2423,8 +2423,6 @@ secondaryColorBrightness = type(settingStore and settingStore.SecondaryBrightnes
 glassTransparency = type(settingStore and settingStore.GlassTransparency) == "number" and math.clamp(settingStore.GlassTransparency, 0.05, 0.75) or 0.28
 glassBlur = type(settingStore and settingStore.GlassBlur) == "number" and math.clamp(settingStore.GlassBlur, 0, 24) or 12
 glassBorderOpacity = type(settingStore and settingStore.GlassBorderOpacity) == "number" and math.clamp(settingStore.GlassBorderOpacity, 0, 1) or 0.42
-themeMode = type(settingStore and settingStore.ThemeMode) == "string" and settingStore.ThemeMode or "V1"
-if themeMode ~= "V1" and themeMode ~= "V2" then themeMode = "V1" end
 uiSizeMode = type(settingStore and settingStore.UISize) == "string" and settingStore.UISize or "Auto"
 if uiSizeMode ~= "Small" and uiSizeMode ~= "Medium" and uiSizeMode ~= "Large" and uiSizeMode ~= "Auto" then
     uiSizeMode = "Auto"
@@ -2604,9 +2602,9 @@ function saveSettings()
     settingStore.SecondarySaturation = secondarySaturation
     settingStore.SecondaryBrightness = secondaryColorBrightness
     settingStore.GlassTransparency = glassTransparency
+    settingStore.ThemeMode = nil
     settingStore.GlassBlur = glassBlur
     settingStore.GlassBorderOpacity = glassBorderOpacity
-    settingStore.ThemeMode = themeMode or "V1"
     settingStore.UISize = uiSizeMode or "Auto"
     settingStore.ProximityHoldDuration = proximityHoldDuration
     settingStore.ProximityMaxDistance = proximityMaxDistance
@@ -2685,116 +2683,16 @@ panelOutline.Transparency = 0.38
 panelOutline.Thickness = 1.15
 panelOutline.Parent = panel
 
--- V2 glass thickness: eight progressively offset translucent edge layers.
--- They are hidden in V1, so the original appearance remains unchanged.
-glassStackLayers = {}
-for depth = 8, 1, -1 do
-    local edgeLayer = Instance.new("Frame")
-    edgeLayer.Name = "GlassThickness_" .. tostring(depth)
-    edgeLayer.Position = UDim2.fromOffset(-depth, -depth)
-    edgeLayer.Size = UDim2.new(1, depth * 2, 1, depth * 2)
-    edgeLayer.BackgroundTransparency = 1
-    edgeLayer.BorderSizePixel = 0
-    edgeLayer.Active = false
-    edgeLayer.ZIndex = panel.ZIndex
-    edgeLayer.Visible = false
-    edgeLayer.Parent = panel
-    Instance.new("UICorner", edgeLayer).CornerRadius = UDim.new(0, 22 + depth)
-    local edgeStroke = Instance.new("UIStroke")
-    edgeStroke.Name = "GlassThicknessStroke"
-    edgeStroke.Thickness = 1.15
-    edgeStroke.Color = SPX_ACCENT:Lerp(Color3.fromRGB(5, 5, 12), depth / 12)
-    edgeStroke.Transparency = 0.34 + depth * 0.055
-    edgeStroke.Parent = edgeLayer
-    table.insert(glassStackLayers, edgeLayer)
-end
-
-panelRimGradient = Instance.new("UIGradient")
-panelRimGradient.Name = "GlassReflectiveRimGradient"
-panelRimGradient.Rotation = 55
-panelRimGradient.Transparency = NumberSequence.new({
-    NumberSequenceKeypoint.new(0, 0.02),
-    NumberSequenceKeypoint.new(0.50, 0.84),
-    NumberSequenceKeypoint.new(1, 0.34)
-})
-panelRimGradient.Parent = panelOutline
-
+-- One continuous dark-purple gradient across the main interface.
 panelGradient = Instance.new("UIGradient")
+panelGradient.Name = "SyncwarePanelGradient"
+panelGradient.Rotation = 45 -- lighter upper-left, darker lower-right
 panelGradient.Color = ColorSequence.new({
-    ColorSequenceKeypoint.new(0, Color3.fromRGB(30, 23, 45)),
-    ColorSequenceKeypoint.new(1, Color3.fromRGB(15, 14, 22))
+    ColorSequenceKeypoint.new(0, Color3.fromRGB(51, 37, 72)),
+    ColorSequenceKeypoint.new(0.48, Color3.fromRGB(31, 23, 45)),
+    ColorSequenceKeypoint.new(1, Color3.fromRGB(15, 12, 23))
 })
-panelGradient.Rotation = 25
 panelGradient.Parent = panel
-
-glassTintLayer = Instance.new("Frame")
-glassTintLayer.Name = "GlassTintLayer"
-glassTintLayer.Size = UDim2.fromScale(1, 1)
-glassTintLayer.BackgroundColor3 = Color3.fromRGB(112, 82, 158)
-glassTintLayer.BackgroundTransparency = 0.90
-glassTintLayer.BorderSizePixel = 0
-glassTintLayer.Active = false
-glassTintLayer.ZIndex = panel.ZIndex
-glassTintLayer.Parent = panel
-Instance.new("UICorner", glassTintLayer).CornerRadius = UDim.new(0, 22)
-glassTintGradient = Instance.new("UIGradient")
-glassTintGradient.Rotation = 90
-glassTintGradient.Transparency = NumberSequence.new({
-    NumberSequenceKeypoint.new(0, 0.55),
-    NumberSequenceKeypoint.new(0.3, 0.84),
-    NumberSequenceKeypoint.new(1, 1)
-})
-glassTintGradient.Parent = glassTintLayer
-
--- Physical-glass illusion: broad, softly shaded edge depth and a restrained
--- specular reflection. These are surface treatments, not extra perimeter strokes.
-glassDepthLayer = Instance.new("Frame")
-glassDepthLayer.Name = "GlassDepthLayer"
-glassDepthLayer.Position = UDim2.fromOffset(2, 2)
-glassDepthLayer.Size = UDim2.new(1, -4, 1, -4)
-glassDepthLayer.BackgroundColor3 = Color3.fromRGB(174, 151, 235)
-glassDepthLayer.BackgroundTransparency = 0.91
-glassDepthLayer.BorderSizePixel = 0
-glassDepthLayer.Active = false
-glassDepthLayer.ZIndex = panel.ZIndex
-glassDepthLayer.Parent = panel
-Instance.new("UICorner", glassDepthLayer).CornerRadius = UDim.new(0, 20)
-glassDepthGradient = Instance.new("UIGradient")
-glassDepthGradient.Rotation = 105
-glassDepthGradient.Color = ColorSequence.new({
-    ColorSequenceKeypoint.new(0, Color3.fromRGB(224, 215, 255)),
-    ColorSequenceKeypoint.new(0.22, Color3.fromRGB(125, 111, 177)),
-    ColorSequenceKeypoint.new(0.58, Color3.fromRGB(42, 37, 65)),
-    ColorSequenceKeypoint.new(1, Color3.fromRGB(13, 15, 28))
-})
-glassDepthGradient.Transparency = NumberSequence.new({
-    NumberSequenceKeypoint.new(0, 0.34),
-    NumberSequenceKeypoint.new(0.16, 0.78),
-    NumberSequenceKeypoint.new(0.62, 0.93),
-    NumberSequenceKeypoint.new(1, 0.48)
-})
-glassDepthGradient.Parent = glassDepthLayer
-
-glassTopReflection = Instance.new("Frame")
-glassTopReflection.Name = "GlassTopReflection"
-glassTopReflection.Position = UDim2.fromOffset(28, 2)
-glassTopReflection.Size = UDim2.new(0.42, -28, 0, 8)
-glassTopReflection.BackgroundColor3 = Color3.fromRGB(210, 202, 238)
-glassTopReflection.BackgroundTransparency = 0.88
-glassTopReflection.BorderSizePixel = 0
-glassTopReflection.Active = false
-glassTopReflection.ZIndex = panel.ZIndex
-glassTopReflection.Parent = panel
-Instance.new("UICorner", glassTopReflection).CornerRadius = UDim.new(1, 0)
-glassReflectionGradient = Instance.new("UIGradient")
-glassReflectionGradient.Transparency = NumberSequence.new({
-    NumberSequenceKeypoint.new(0, 1),
-    NumberSequenceKeypoint.new(0.20, 0.82),
-    NumberSequenceKeypoint.new(0.50, 0.94),
-    NumberSequenceKeypoint.new(0.82, 0.86),
-    NumberSequenceKeypoint.new(1, 1)
-})
-glassReflectionGradient.Parent = glassTopReflection
 
 sidebar = Instance.new("Frame")
 sidebar.Size = UDim2.new(0, 190, 1, -16)
@@ -4226,131 +4124,67 @@ function applyThemeColors()
 end
 
 function applyGlassSettings()
-    local isGlassV2 = themeMode == "V2"
-    if glassStackLayers then
-        for depth, edgeLayer in ipairs(glassStackLayers) do
-            edgeLayer.Visible = isGlassV2
-            local stroke = edgeLayer:FindFirstChild("GlassThicknessStroke")
-            if stroke then
-                stroke.Color = (primaryThemeColor or SPX_ACCENT):Lerp(Color3.fromRGB(5, 5, 12), depth / 12)
-                stroke.Transparency = 0.30 + depth * 0.055
-            end
-        end
-    end
-    if panelRimGradient then
-        panelRimGradient.Enabled = isGlassV2
-    end
-    if panelGradient then
-        if isGlassV2 then
-            panelGradient.Rotation = 55
-            panelGradient.Color = ColorSequence.new({
-                ColorSequenceKeypoint.new(0, mixColor(primaryThemeColor or SPX_ACCENT, Color3.new(1, 1, 1), 0.35)),
-                ColorSequenceKeypoint.new(0.45, mixColor(primaryThemeColor or SPX_ACCENT, Color3.new(0, 0, 0), 0.60)),
-                ColorSequenceKeypoint.new(1, Color3.fromRGB(20, 18, 32))
-            })
-        else
-            panelGradient.Rotation = 25
-            panelGradient.Color = ColorSequence.new({
-                ColorSequenceKeypoint.new(0, Color3.fromRGB(30, 23, 45)),
-                ColorSequenceKeypoint.new(1, Color3.fromRGB(15, 14, 22))
-            })
-        end
-    end
-    panelOutline.Thickness = isGlassV2 and 1.5 or 1.15
-    panelOutline.Transparency = isGlassV2 and 0.12 or math.clamp(1 - glassBorderOpacity, 0.55, 0.92)
-    panel.BackgroundColor3 = mixColor(Color3.fromRGB(17, 15, 24), primaryThemeColor or SPX_ACCENT, isGlassV2 and 0.23 or 0.16)
-    sidebar.BackgroundColor3 = mixColor(Color3.fromRGB(23, 19, 32), secondaryThemeColor or SPX_ACCENT, 0.46)
-    topBar.BackgroundColor3 = mixColor(mixColor(SPX_PANEL, primaryThemeColor or SPX_ACCENT, 0.12), secondaryThemeColor or SPX_ACCENT, 0.22)
-    panel.BackgroundTransparency = math.clamp(glassTransparency + 0.04, 0.05, 0.82)
-    if glassTintLayer then
-        local dualTint = mixColor(primaryThemeColor or SPX_ACCENT, secondaryThemeColor or SPX_ACCENT, 0.38)
-        glassTintLayer.BackgroundColor3 = mixColor(Color3.fromRGB(48, 38, 68), dualTint, 0.42)
-        glassTintLayer.BackgroundTransparency = math.clamp(0.91 - glassBorderOpacity * 0.08, 0.78, 0.94)
-    end
-    sidebar.BackgroundTransparency = math.clamp(glassTransparency + 0.05, 0, 0.9)
-    topBar.BackgroundTransparency = math.clamp(glassTransparency + 0.03, 0, 0.9)
-    if themeMode ~= "V2" then
-        panelOutline.Transparency = math.clamp(1 - glassBorderOpacity, 0.55, 0.92)
-        panelOutline.Thickness = 0.9
-    else
-        panelOutline.Transparency = 0.12
-        panelOutline.Thickness = 1.5
-    end
-    floatingStroke.Transparency = 1 - glassBorderOpacity
+    -- Keep the existing appearance sliders, using one consistent dark-purple UI.
+    local accent = primaryThemeColor or SPX_ACCENT
 
-    local function styleGlassSurface(surface, strokeName, tintAmount, accentColor)
+    local function applyGradient(surface, upperColor, middleColor, lowerColor)
         if not surface or not surface.Parent then return end
-
-        -- Remove the stacked perimeter strokes from the previous pass. They
-        -- made every card read as a traced rectangle instead of a glass slab.
-        for _, oldName in ipairs({strokeName, "GlassOuterRim", "GlassInnerRim"}) do
-            local oldEdge = surface:FindFirstChild(oldName)
-            if oldEdge and oldEdge:IsA("UIStroke") then
-                oldEdge:Destroy()
-            end
-        end
-
-        local surfaceAccent = accentColor or primaryThemeColor or SPX_ACCENT
-        local base = surface.BackgroundColor3
-        local upper = mixColor(base, surfaceAccent, (tintAmount or 0.10) + 0.10)
-        local lower = mixColor(base, Color3.fromRGB(7, 8, 18), 0.34)
-
-        -- The glass thickness is carried by the surface shading itself:
-        -- a pale upper bevel rolls into a darker lower edge, with no card outline.
-        local gradient = surface:FindFirstChild("GlassSurfaceGradient") or surface:FindFirstChildOfClass("UIGradient")
+        local gradient = surface:FindFirstChildOfClass("UIGradient")
         if not gradient then
             gradient = Instance.new("UIGradient")
-            gradient.Name = "GlassSurfaceGradient"
+            gradient.Name = "SyncwareSurfaceGradient"
             gradient.Parent = surface
         end
-        gradient.Rotation = 105
+        gradient.Rotation = 45
         gradient.Color = ColorSequence.new({
-            ColorSequenceKeypoint.new(0, mixColor(upper, Color3.fromRGB(238, 232, 255), 0.20)),
-            ColorSequenceKeypoint.new(0.16, upper),
-            ColorSequenceKeypoint.new(0.48, mixColor(base, surfaceAccent, 0.08)),
-            ColorSequenceKeypoint.new(0.82, lower),
-            ColorSequenceKeypoint.new(1, mixColor(lower, Color3.fromRGB(4, 5, 12), 0.30))
+            ColorSequenceKeypoint.new(0, upperColor),
+            ColorSequenceKeypoint.new(0.48, middleColor),
+            ColorSequenceKeypoint.new(1, lowerColor)
         })
-        gradient.Transparency = NumberSequence.new({
-            NumberSequenceKeypoint.new(0, 0.02),
-            NumberSequenceKeypoint.new(0.18, 0.10),
-            NumberSequenceKeypoint.new(0.52, 0.22),
-            NumberSequenceKeypoint.new(0.84, 0.08),
-            NumberSequenceKeypoint.new(1, 0.02)
-        })
-
-        -- Do not add a narrow white glint to every card. Repeated glints
-        -- read as horizontal white streaks across the skin catalog. The
-        -- surface gradient above provides the glass sheen more naturally.
-        local oldGlint = surface:FindFirstChild("GlassSurfaceGlint")
-        if oldGlint then
-            oldGlint:Destroy()
-        end
+        gradient.Transparency = NumberSequence.new(0)
     end
 
-    styleGlassSurface(panel, "GlassEdge", 0.16, mixColor(primaryThemeColor or SPX_ACCENT, secondaryThemeColor or SPX_ACCENT, 0.42))
-    styleGlassSurface(profileCard, "GlassEdge", 0.22, secondaryThemeColor or SPX_ACCENT)
-    styleGlassSurface(sidebar, "GlassEdge", 0.38, secondaryThemeColor or SPX_ACCENT)
-    styleGlassSurface(topBar, "GlassEdge", 0.18, mixColor(primaryThemeColor or SPX_ACCENT, secondaryThemeColor or SPX_ACCENT, 0.35))
+    local panelTop = mixColor(Color3.fromRGB(48, 34, 68), accent, 0.10)
+    local panelMiddle = Color3.fromRGB(29, 21, 43)
+    local panelBottom = Color3.fromRGB(13, 11, 21)
+    panel.BackgroundColor3 = Color3.fromRGB(24, 18, 35)
+    panel.BackgroundTransparency = math.clamp(glassTransparency + 0.04, 0.05, 0.82)
+    applyGradient(panel, panelTop, panelMiddle, panelBottom)
+
+    sidebar.BackgroundColor3 = Color3.fromRGB(25, 19, 37)
+    sidebar.BackgroundTransparency = math.clamp(glassTransparency + 0.05, 0, 0.9)
+    applyGradient(sidebar, Color3.fromRGB(43, 31, 59), Color3.fromRGB(25, 19, 37), Color3.fromRGB(14, 12, 23))
+
+    topBar.BackgroundColor3 = Color3.fromRGB(29, 21, 42)
+    topBar.BackgroundTransparency = math.clamp(glassTransparency + 0.03, 0, 0.9)
+    applyGradient(topBar, Color3.fromRGB(48, 35, 67), Color3.fromRGB(29, 21, 43), Color3.fromRGB(16, 13, 25))
+
+    panelOutline.Color = accent
+    panelOutline.Thickness = 1.05
+    panelOutline.Transparency = math.clamp(1 - glassBorderOpacity, 0.55, 0.92)
+    floatingStroke.Transparency = 1 - glassBorderOpacity
+
+    -- Apply the same diagonal color direction to the UI's cards and action rows.
     for _, card in ipairs(glassCardFrames) do
         if card and card.Parent then
+            local base = card.BackgroundColor3
+            local upper = mixColor(base, Color3.fromRGB(91, 68, 119), 0.24)
+            local middle = mixColor(base, Color3.fromRGB(39, 29, 55), 0.30)
+            local lower = mixColor(base, Color3.fromRGB(13, 11, 21), 0.48)
+            applyGradient(card, upper, middle, lower)
             if card:GetAttribute("SyncwareSettingsAction") then
-                card.BackgroundColor3 = mixColor(Color3.fromRGB(72, 59, 91), primaryThemeColor or SPX_ACCENT, 0.24)
                 card.BackgroundTransparency = math.clamp(glassTransparency - 0.12, 0.08, 0.28)
             elseif card:GetAttribute("SyncwareSkinAction") then
-                card.BackgroundColor3 = mixColor(Color3.fromRGB(57, 48, 73), primaryThemeColor or SPX_ACCENT, 0.18)
                 card.BackgroundTransparency = math.clamp(glassTransparency - 0.06, 0.10, 0.32)
             else
-                card.BackgroundColor3 = mixColor(SPX_CARD, primaryThemeColor or SPX_ACCENT, 0.10)
                 card.BackgroundTransparency = math.clamp(glassTransparency + 0.08, 0, 0.95)
             end
-            styleGlassSurface(card, "GlassEdge", 0.12, mixColor(primaryThemeColor or SPX_ACCENT, secondaryThemeColor or SPX_ACCENT, 0.22))
         end
     end
+
     if glassBlurEffect then
         if panel and panel.Visible and glassBlur > 0 then
             glassBlurEffect.Enabled = true
-            -- Keep the live setting in sync while the panel is open.
             if not glassBlurTween or glassBlurTween.PlaybackState ~= Enum.PlaybackState.Playing then
                 glassBlurEffect.Size = glassBlur
             end
@@ -4360,57 +4194,6 @@ function applyGlassSettings()
         end
     end
 end
-
-
-addSection("Settings", "Visual Theme", "Switch between the original Syncware look and the full layered-glass treatment.")
-local themeModeCard = Instance.new("Frame")
-themeModeCard.Name = "ThemeModeCard"
-themeModeCard.Size = UDim2.new(1, -4, 0, 48)
-themeModeCard.BackgroundColor3 = SPX_CARD
-themeModeCard.BackgroundTransparency = glassTransparency
-themeModeCard.BorderSizePixel = 0
-themeModeCard.Parent = pages.Settings
-table.insert(glassCardFrames, themeModeCard)
-Instance.new("UICorner", themeModeCard).CornerRadius = UDim.new(0, 10)
-local themeModeLabel = Instance.new("TextLabel")
-themeModeLabel.BackgroundTransparency = 1
-themeModeLabel.Position = UDim2.fromOffset(12, 0)
-themeModeLabel.Size = UDim2.new(0.48, -12, 1, 0)
-themeModeLabel.Font = Enum.Font.GothamMedium
-themeModeLabel.Text = "Interface theme"
-themeModeLabel.TextColor3 = SPX_TEXT
-themeModeLabel.TextSize = 11
-themeModeLabel.TextXAlignment = Enum.TextXAlignment.Left
-themeModeLabel.Parent = themeModeCard
-local themeModeButton = Instance.new("TextButton")
-themeModeButton.Name = "ThemeModeButton"
-themeModeButton.AnchorPoint = Vector2.new(1, 0.5)
-themeModeButton.Position = UDim2.new(1, -10, 0.5, 0)
-themeModeButton.Size = UDim2.fromOffset(132, 31)
-themeModeButton.BackgroundColor3 = mixColor(SPX_CARD, SPX_ACCENT, 0.18)
-themeModeButton.BackgroundTransparency = 0.12
-themeModeButton.BorderSizePixel = 0
-themeModeButton.Font = Enum.Font.GothamMedium
-themeModeButton.TextColor3 = SPX_TEXT
-themeModeButton.TextSize = 10
-themeModeButton.AutoButtonColor = false
-themeModeButton.Parent = themeModeCard
-Instance.new("UICorner", themeModeButton).CornerRadius = UDim.new(0, 8)
-local themeModeStroke = Instance.new("UIStroke")
-themeModeStroke.Color = SPX_ACCENT
-themeModeStroke.Transparency = 0.52
-themeModeStroke.Thickness = 0.8
-themeModeStroke.Parent = themeModeButton
-local function refreshThemeModeButton()
-    themeModeButton.Text = themeMode == "V2" and "V2 · Glass  ▾" or "V1 · Classic  ▾"
-end
-refreshThemeModeButton()
-themeModeButton.Activated:Connect(function()
-    themeMode = themeMode == "V1" and "V2" or "V1"
-    refreshThemeModeButton()
-    applyGlassSettings()
-    saveSettings()
-end)
 
 addSection("Settings", "UI Size", "Choose a comfortable interface size. Your selection is saved automatically.")
 local uiSizeCard = Instance.new("Frame")
@@ -4604,7 +4387,7 @@ function tweenPanelBlur(shouldShow, duration, easingStyle, easingDirection)
         closingTween:Play()
     end
 end
-setGlassTransparency = addValueSlider("Settings", "Glass Transparency", 0.05, 0.75, 0.01, glassTransparency, function(v)
+setGlassTransparency = addValueSlider("Settings", "Panel Transparency", 0.05, 0.75, 0.01, glassTransparency, function(v)
     glassTransparency = v; applyGlassSettings(); saveSettings()
 end)
 setGlassBlur = addValueSlider("Settings", "Background Blur", 0, 24, 1, glassBlur, function(v)
@@ -4613,7 +4396,6 @@ end)
 setGlassBorderOpacity = addValueSlider("Settings", "Border Opacity", 0, 1, 0.01, glassBorderOpacity, function(v)
     glassBorderOpacity = v; applyGlassSettings(); saveSettings()
 end)
-addSection("Settings", "Glass note", "Roblox BlurEffect blurs the 3D scene behind the panel, not individual ScreenGui layers.")
 applyThemeColors()
 
 -- Settings actions.
@@ -6147,8 +5929,6 @@ addActionButton("Settings", "Reset settings", function()
     primaryHue, primarySaturation, primaryColorBrightness = 0.73, 0.58, 0.96
     secondaryHue, secondarySaturation, secondaryColorBrightness = 0.50, 0.58, 0.82
     glassTransparency, glassBlur, glassBorderOpacity = 0.28, 12, 0.42
-    themeMode = "V1"
-    if themeModeButton then refreshThemeModeButton() end
     uiSizeMode = "Auto"
     if refreshUISizeDropdown then refreshUISizeDropdown() end
     if uiSizeOptions then uiSizeOptions.Visible = false end
