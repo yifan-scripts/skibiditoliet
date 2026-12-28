@@ -4134,9 +4134,22 @@ function applyThemeGradientSettings()
     )
     local panelDark = Color3.fromRGB(10, 10, 16)
 
-    -- Use only the two endpoints. Roblox interpolates continuously between
-    -- them, avoiding visible intermediate bands or abrupt color sections.
-    local panelGradient = ColorSequence.new(panelPrimary, panelDark)
+    -- Build a long, gently eased fade from Primary into near-black.
+    -- The slight ease-in keeps the Primary tone present for longer, then
+    -- gradually darkens across the rest of the surface instead of feeling
+    -- like two large blocks of color. Dense samples keep the curve seamless.
+    local gradientKeypoints = {}
+    local gradientSteps = 20
+    for step = 0, gradientSteps do
+        local t = step / gradientSteps
+        local easedT = t ^ 1.18
+        local color = panelPrimary:Lerp(panelDark, easedT)
+        table.insert(
+            gradientKeypoints,
+            ColorSequenceKeypoint.new(t, color)
+        )
+    end
+    local panelGradient = ColorSequence.new(gradientKeypoints)
 
     local function applyThemeGradient(surface)
         if not surface or not surface.Parent then return end
