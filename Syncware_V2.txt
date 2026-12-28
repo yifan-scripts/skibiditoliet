@@ -2417,9 +2417,6 @@ glassCardFrames = {}
 primaryHue = type(settingStore and settingStore.PrimaryHue) == "number" and math.clamp(settingStore.PrimaryHue, 0, 1) or 0.73
 primarySaturation = type(settingStore and settingStore.PrimarySaturation) == "number" and math.clamp(settingStore.PrimarySaturation, 0, 1) or 0.58
 primaryColorBrightness = type(settingStore and settingStore.PrimaryBrightness) == "number" and math.clamp(settingStore.PrimaryBrightness, 0, 1) or 0.96
-secondaryHue = type(settingStore and settingStore.SecondaryHue) == "number" and math.clamp(settingStore.SecondaryHue, 0, 1) or 0.50
-secondarySaturation = type(settingStore and settingStore.SecondarySaturation) == "number" and math.clamp(settingStore.SecondarySaturation, 0, 1) or 0.58
-secondaryColorBrightness = type(settingStore and settingStore.SecondaryBrightness) == "number" and math.clamp(settingStore.SecondaryBrightness, 0, 1) or 0.82
 glassTransparency = type(settingStore and settingStore.GlassTransparency) == "number" and math.clamp(settingStore.GlassTransparency, 0.05, 0.75) or 0.28
 glassBlur = type(settingStore and settingStore.GlassBlur) == "number" and math.clamp(settingStore.GlassBlur, 0, 24) or 12
 glassBorderOpacity = type(settingStore and settingStore.GlassBorderOpacity) == "number" and math.clamp(settingStore.GlassBorderOpacity, 0, 1) or 0.42
@@ -2598,9 +2595,9 @@ function saveSettings()
     settingStore.PrimaryHue = primaryHue
     settingStore.PrimarySaturation = primarySaturation
     settingStore.PrimaryBrightness = primaryColorBrightness
-    settingStore.SecondaryHue = secondaryHue
-    settingStore.SecondarySaturation = secondarySaturation
-    settingStore.SecondaryBrightness = secondaryColorBrightness
+    settingStore.SecondaryHue = nil
+    settingStore.SecondarySaturation = nil
+    settingStore.SecondaryBrightness = nil
     settingStore.GlassTransparency = glassTransparency
     settingStore.ThemeMode = nil
     settingStore.GlassBlur = glassBlur
@@ -3286,10 +3283,10 @@ for _, info in ipairs(tabInfo) do
             end
             if navSelectionBars[tabName] then
                 navSelectionBars[tabName].Visible = selected
-                navSelectionBars[tabName].BackgroundColor3 = secondaryThemeColor or SPX_ACCENT
+                navSelectionBars[tabName].BackgroundColor3 = SPX_ACCENT
             end
             if navIconPlates[tabName] then
-                navIconPlates[tabName].BackgroundColor3 = secondaryThemeColor or SPX_ACCENT
+                navIconPlates[tabName].BackgroundColor3 = SPX_ACCENT
                 navIconPlates[tabName].BackgroundTransparency = selected and 0.72 or 1
             end
         end
@@ -3505,7 +3502,7 @@ addSection("Notifications", "Notification controls", "Disabling alerts does not 
 addToggle("Notifications", "BloodNotifications", "Blood Bag Notifications")
 addToggle("Notifications", "HatchNotifications", "Hatch Spawn Notifications", "Uses the existing blood-bag notification sound.")
 addSection("World", "Map status", "Supported maps are scanned for enabled features.")
-addSection("Settings", "Theme Settings", "Customize the primary and secondary colors used throughout Syncware.")
+addSection("Settings", "Theme Settings", "Choose one primary color for the interface gradient and accents.")
 addSection("Privacy", "Privacy Controls", "These options affect names displayed on your local match board.")
 addToggle("Privacy", "StreamMode", "Streamer Mode", "Randomizes every player's board name with a unique alias.")
 addToggle("Privacy", "HideUsername", "Hide Username", "Randomizes only your own board name; everyone else stays unchanged.")
@@ -3551,8 +3548,7 @@ function addValueSlider(pageName, labelText, minimum, maximum, step, initialValu
     fillGradient.Name = "ThemeSliderGradient"
     fillGradient.Color = ColorSequence.new({
         ColorSequenceKeypoint.new(0, primaryThemeColor or SPX_ACCENT),
-        ColorSequenceKeypoint.new(0.52, mixColor(primaryThemeColor or SPX_ACCENT, secondaryThemeColor or SPX_ACCENT, 0.48)),
-        ColorSequenceKeypoint.new(1, secondaryThemeColor or SPX_ACCENT)
+        ColorSequenceKeypoint.new(1, Color3.fromRGB(10, 10, 16))
     })
     fillGradient.Parent = fill
     table.insert(themeSliderFills, {object = fill, gradient = fillGradient, role = accentRole or "primary"})
@@ -4058,7 +4054,7 @@ mapInfo.Parent = mapCard
 
 addInfoCard("FEATURES", "Independent controls", "Player, pickup, stand, vault and notification options.", Color3.fromRGB(105, 174, 190))
 addInfoCard("DETECTION RULES", "2 / 3 collection threshold", "Provisional at 2 collections; confirmed at 3.", Color3.fromRGB(210, 165, 105))
-addInfoCard("INTERFACE", "Primary-to-secondary gradient UI", "Customize theme colors, scale and display preferences in Settings.", Color3.fromRGB(155, 145, 205))
+addInfoCard("INTERFACE", "Primary-to-dark gradient UI", "Customize theme colors, scale and display preferences in Settings.", Color3.fromRGB(155, 145, 205))
 
 -- Persistent high-contrast text styling for the two dark-background pages.
 -- This is reapplied after theme changes and after the skin catalog is built,
@@ -4082,10 +4078,9 @@ function applyPageTextContrast()
     end
 end
 
--- Theme Settings: independent primary and secondary HSV color editors.
+-- Theme Settings: one primary HSV color controls the UI theme.
 function applyThemeColors()
     primaryThemeColor = Color3.fromHSV(primaryHue, primarySaturation, primaryColorBrightness)
-    secondaryThemeColor = Color3.fromHSV(secondaryHue, secondarySaturation, secondaryColorBrightness)
     SPX_ACCENT = primaryThemeColor
     panelOutline.Color = primaryThemeColor
     floatingStroke.Color = primaryThemeColor
@@ -4097,49 +4092,42 @@ function applyThemeColors()
         if navSelectedName == tabName then
             nav.BackgroundColor3 = primaryThemeColor
             if navSelectionBars[tabName] then
-                navSelectionBars[tabName].BackgroundColor3 = secondaryThemeColor
+                navSelectionBars[tabName].BackgroundColor3 = primaryThemeColor
             end
             if navIconPlates[tabName] then
-                navIconPlates[tabName].BackgroundColor3 = secondaryThemeColor
+                navIconPlates[tabName].BackgroundColor3 = primaryThemeColor
             end
         end
     end
+    local sliderDark = Color3.fromRGB(10, 10, 16)
     for _, entry in ipairs(themeSliderFills) do
         if entry.object and entry.object.Parent then
-            -- A white base prevents UIGradient colors from being tinted twice.
             entry.object.BackgroundColor3 = Color3.new(1, 1, 1)
             if entry.gradient and entry.gradient.Parent then
                 entry.gradient.Color = ColorSequence.new({
                     ColorSequenceKeypoint.new(0, primaryThemeColor),
-                    ColorSequenceKeypoint.new(0.52, mixColor(primaryThemeColor, secondaryThemeColor, 0.48)),
-                    ColorSequenceKeypoint.new(1, secondaryThemeColor)
+                    ColorSequenceKeypoint.new(1, sliderDark)
                 })
             end
         end
     end
     if primaryPreview then primaryPreview.BackgroundColor3 = primaryThemeColor end
-    if secondaryPreview then secondaryPreview.BackgroundColor3 = secondaryThemeColor end
     if applyThemeGradientSettings then applyThemeGradientSettings() end
     if applyPageTextContrast then applyPageTextContrast() end
 end
 
 function applyThemeGradientSettings()
-    -- Main surfaces use darker shades derived from the configured theme colors.
-    -- Slider fills remain independent and keep the full-brightness theme gradient.
+    -- Primary sits at the upper-left and smoothly fades to near-black at the
+    -- lower-right. The endpoint is fixed and is not affected by old secondary settings.
     local primary = primaryThemeColor or SPX_ACCENT
-    local secondary = secondaryThemeColor or SPX_ACCENT
     local surfaceDarkening = 0.58
     local panelPrimary = Color3.new(
         primary.R * surfaceDarkening,
         primary.G * surfaceDarkening,
         primary.B * surfaceDarkening
     )
-    local panelSecondary = Color3.new(
-        secondary.R * surfaceDarkening,
-        secondary.G * surfaceDarkening,
-        secondary.B * surfaceDarkening
-    )
-    local midpoint = mixColor(panelPrimary, panelSecondary, 0.5)
+    local panelMid = panelPrimary:Lerp(Color3.fromRGB(10, 10, 16), 0.52)
+    local panelDark = Color3.fromRGB(10, 10, 16)
 
     local function applyThemeGradient(surface)
         if not surface or not surface.Parent then return end
@@ -4149,21 +4137,16 @@ function applyThemeGradientSettings()
             gradient.Name = "SyncwareThemeGradient"
             gradient.Parent = surface
         end
-
-        -- UIGradient multiplies its sequence by BackgroundColor3, so white
-        -- keeps the Settings colors true instead of tinting them a second time.
         surface.BackgroundColor3 = Color3.new(1, 1, 1)
         gradient.Rotation = 45
         gradient.Color = ColorSequence.new({
             ColorSequenceKeypoint.new(0, panelPrimary),
-            ColorSequenceKeypoint.new(0.5, midpoint),
-            ColorSequenceKeypoint.new(1, panelSecondary)
+            ColorSequenceKeypoint.new(0.52, panelMid),
+            ColorSequenceKeypoint.new(1, panelDark)
         })
         gradient.Transparency = NumberSequence.new(0)
     end
 
-    -- Apply the same color progression to every major UI surface so the
-    -- interface reads as one coordinated gradient, not separate palettes.
     panel.BackgroundTransparency = math.clamp(glassTransparency + 0.04, 0.05, 0.48)
     sidebar.BackgroundTransparency = math.clamp(glassTransparency + 0.05, 0, 0.48)
     topBar.BackgroundTransparency = math.clamp(glassTransparency + 0.03, 0, 0.48)
@@ -4176,8 +4159,7 @@ function applyThemeGradientSettings()
     panelOutline.Transparency = math.clamp(1 - glassBorderOpacity, 0.55, 0.92)
     floatingStroke.Transparency = 1 - glassBorderOpacity
 
-    -- Cards follow the same Primary -> Secondary diagonal, preserving their
-    -- existing transparency differences and all of their original behavior.
+    -- Cards share the same primary-to-dark gradient.
     for _, card in ipairs(glassCardFrames) do
         if card and card.Parent then
             if card:GetAttribute("SyncwareSettingsAction") then
@@ -4306,7 +4288,7 @@ uiSizeDropdown.Activated:Connect(function()
 end)
 refreshUISizeDropdown()
 
-addSection("Settings", "Primary Colors", "Main accents, active states and primary slider fills.")
+addSection("Settings", "Primary Color", "Controls the upper-left of the UI gradient, fading smoothly into a dark finish.")
 primaryPreview = Instance.new("Frame")
 primaryPreview.Name = "PrimaryColorPreview"
 primaryPreview.Size = UDim2.fromOffset(44, 24)
@@ -4323,24 +4305,6 @@ end, "primary")
 setPrimaryBrightness = addValueSlider("Settings", "Brightness", 0, 1, 0.01, primaryColorBrightness, function(v)
     primaryColorBrightness = v; applyThemeColors(); saveSettings()
 end, "primary")
-
-addSection("Settings", "Secondary Colors", "Supporting accents, secondary highlights and secondary slider fills.")
-secondaryPreview = Instance.new("Frame")
-secondaryPreview.Name = "SecondaryColorPreview"
-secondaryPreview.Size = UDim2.fromOffset(44, 24)
-secondaryPreview.BackgroundColor3 = Color3.fromHSV(secondaryHue, secondarySaturation, secondaryColorBrightness)
-secondaryPreview.BorderSizePixel = 0
-secondaryPreview.Parent = pages.Settings
-Instance.new("UICorner", secondaryPreview).CornerRadius = UDim.new(0, 6)
-setSecondaryHue = addValueSlider("Settings", "Hue", 0, 1, 0.005, secondaryHue, function(v)
-    secondaryHue = v; applyThemeColors(); saveSettings()
-end, "secondary")
-setSecondarySaturation = addValueSlider("Settings", "Saturation", 0, 1, 0.01, secondarySaturation, function(v)
-    secondarySaturation = v; applyThemeColors(); saveSettings()
-end, "secondary")
-setSecondaryBrightness = addValueSlider("Settings", "Brightness", 0, 1, 0.01, secondaryColorBrightness, function(v)
-    secondaryColorBrightness = v; applyThemeColors(); saveSettings()
-end, "secondary")
 
 addSection("Settings", "Glass Appearance", "Adjust panel translucency and the tinted glass finish.")
 glassBlurEffect = Lighting:FindFirstChild("SyncwareGlassBlur")
@@ -5936,7 +5900,6 @@ addActionButton("Settings", "Reset settings", function()
     currentOffset = originalAtmosphereValues and originalAtmosphereValues.Offset or 0
     noFogEnabled = false
     primaryHue, primarySaturation, primaryColorBrightness = 0.73, 0.58, 0.96
-    secondaryHue, secondarySaturation, secondaryColorBrightness = 0.50, 0.58, 0.82
     glassTransparency, glassBlur, glassBorderOpacity = 0.28, 12, 0.42
     uiSizeMode = "Auto"
     if refreshUISizeDropdown then refreshUISizeDropdown() end
@@ -5945,9 +5908,6 @@ addActionButton("Settings", "Reset settings", function()
     if setPrimaryHue then setPrimaryHue(primaryHue) end
     if setPrimarySaturation then setPrimarySaturation(primarySaturation) end
     if setPrimaryBrightness then setPrimaryBrightness(primaryColorBrightness) end
-    if setSecondaryHue then setSecondaryHue(secondaryHue) end
-    if setSecondarySaturation then setSecondarySaturation(secondarySaturation) end
-    if setSecondaryBrightness then setSecondaryBrightness(secondaryColorBrightness) end
     if setGlassTransparency then setGlassTransparency(glassTransparency) end
     if setGlassBlur then setGlassBlur(glassBlur) end
     if setGlassBorderOpacity then setGlassBorderOpacity(glassBorderOpacity) end
