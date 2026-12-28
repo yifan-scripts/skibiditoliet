@@ -2423,7 +2423,8 @@ secondaryColorBrightness = type(settingStore and settingStore.SecondaryBrightnes
 glassTransparency = type(settingStore and settingStore.GlassTransparency) == "number" and math.clamp(settingStore.GlassTransparency, 0.05, 0.75) or 0.28
 glassBlur = type(settingStore and settingStore.GlassBlur) == "number" and math.clamp(settingStore.GlassBlur, 0, 24) or 12
 glassBorderOpacity = type(settingStore and settingStore.GlassBorderOpacity) == "number" and math.clamp(settingStore.GlassBorderOpacity, 0, 1) or 0.42
-themeVersion = (settingStore and settingStore.ThemeVersion == "V2") and "V2" or "V1"
+themeMode = type(settingStore and settingStore.ThemeMode) == "string" and settingStore.ThemeMode or "V1"
+if themeMode ~= "V1" and themeMode ~= "V2" then themeMode = "V1" end
 uiSizeMode = type(settingStore and settingStore.UISize) == "string" and settingStore.UISize or "Auto"
 if uiSizeMode ~= "Small" and uiSizeMode ~= "Medium" and uiSizeMode ~= "Large" and uiSizeMode ~= "Auto" then
     uiSizeMode = "Auto"
@@ -2605,7 +2606,7 @@ function saveSettings()
     settingStore.GlassTransparency = glassTransparency
     settingStore.GlassBlur = glassBlur
     settingStore.GlassBorderOpacity = glassBorderOpacity
-    settingStore.ThemeVersion = themeVersion or "V1"
+    settingStore.ThemeMode = themeMode or "V1"
     settingStore.UISize = uiSizeMode or "Auto"
     settingStore.ProximityHoldDuration = proximityHoldDuration
     settingStore.ProximityMaxDistance = proximityMaxDistance
@@ -2684,6 +2685,40 @@ panelOutline.Transparency = 0.38
 panelOutline.Thickness = 1.15
 panelOutline.Parent = panel
 
+-- V2 glass thickness: eight progressively offset translucent edge layers.
+-- They are hidden in V1, so the original appearance remains unchanged.
+glassStackLayers = {}
+for depth = 8, 1, -1 do
+    local edgeLayer = Instance.new("Frame")
+    edgeLayer.Name = "GlassThickness_" .. tostring(depth)
+    edgeLayer.Position = UDim2.fromOffset(-depth, -depth)
+    edgeLayer.Size = UDim2.new(1, depth * 2, 1, depth * 2)
+    edgeLayer.BackgroundTransparency = 1
+    edgeLayer.BorderSizePixel = 0
+    edgeLayer.Active = false
+    edgeLayer.ZIndex = panel.ZIndex
+    edgeLayer.Visible = false
+    edgeLayer.Parent = panel
+    Instance.new("UICorner", edgeLayer).CornerRadius = UDim.new(0, 22 + depth)
+    local edgeStroke = Instance.new("UIStroke")
+    edgeStroke.Name = "GlassThicknessStroke"
+    edgeStroke.Thickness = 1.15
+    edgeStroke.Color = SPX_ACCENT:Lerp(Color3.fromRGB(5, 5, 12), depth / 12)
+    edgeStroke.Transparency = 0.34 + depth * 0.055
+    edgeStroke.Parent = edgeLayer
+    table.insert(glassStackLayers, edgeLayer)
+end
+
+panelRimGradient = Instance.new("UIGradient")
+panelRimGradient.Name = "GlassReflectiveRimGradient"
+panelRimGradient.Rotation = 55
+panelRimGradient.Transparency = NumberSequence.new({
+    NumberSequenceKeypoint.new(0, 0.02),
+    NumberSequenceKeypoint.new(0.50, 0.84),
+    NumberSequenceKeypoint.new(1, 0.34)
+})
+panelRimGradient.Parent = panelOutline
+
 panelGradient = Instance.new("UIGradient")
 panelGradient.Color = ColorSequence.new({
     ColorSequenceKeypoint.new(0, Color3.fromRGB(30, 23, 45)),
@@ -2760,45 +2795,6 @@ glassReflectionGradient.Transparency = NumberSequence.new({
     NumberSequenceKeypoint.new(1, 1)
 })
 glassReflectionGradient.Parent = glassTopReflection
-
--- Optional V2 glass treatment. These layered bevels are hidden in the default V1 theme.
-themeV2Edges = {}
-for i = 7, 1, -1 do
-    local edge = Instance.new("Frame")
-    edge.Name = "ThemeV2GlassEdge" .. tostring(i)
-    edge.Position = UDim2.fromOffset(i, i)
-    edge.Size = UDim2.new(1, -i * 2, 1, -i * 2)
-    edge.BackgroundTransparency = 1
-    edge.BorderSizePixel = 0
-    edge.Active = false
-    edge.Visible = false
-    edge.ZIndex = panel.ZIndex
-    edge.Parent = panel
-    Instance.new("UICorner", edge).CornerRadius = UDim.new(0, math.max(12, 22 - i))
-    local edgeStroke = Instance.new("UIStroke")
-    edgeStroke.Name = "GlassThicknessStroke"
-    edgeStroke.Color = SPX_ACCENT:Lerp(Color3.new(0, 0, 0), i / 10)
-    edgeStroke.Transparency = 0.42 + i * 0.045
-    edgeStroke.Thickness = 1
-    edgeStroke.Parent = edge
-    table.insert(themeV2Edges, edge)
-end
-
-themeV2Rim = Instance.new("UIStroke")
-themeV2Rim.Name = "ThemeV2BrightRim"
-themeV2Rim.Color = Color3.new(1, 1, 1)
-themeV2Rim.Thickness = 1.5
-themeV2Rim.Transparency = 0.2
-themeV2Rim.Enabled = false
-themeV2Rim.Parent = panel
-themeV2RimGradient = Instance.new("UIGradient")
-themeV2RimGradient.Rotation = 55
-themeV2RimGradient.Transparency = NumberSequence.new({
-    NumberSequenceKeypoint.new(0, 0.04),
-    NumberSequenceKeypoint.new(0.5, 0.86),
-    NumberSequenceKeypoint.new(1, 0.42)
-})
-themeV2RimGradient.Parent = themeV2Rim
 
 sidebar = Instance.new("Frame")
 sidebar.Size = UDim2.new(0, 190, 1, -16)
@@ -4226,12 +4222,43 @@ function applyThemeColors()
     if primaryPreview then primaryPreview.BackgroundColor3 = primaryThemeColor end
     if secondaryPreview then secondaryPreview.BackgroundColor3 = secondaryThemeColor end
     if applyGlassSettings then applyGlassSettings() end
-    if applyThemeVersion then applyThemeVersion() end
     if applyPageTextContrast then applyPageTextContrast() end
 end
 
 function applyGlassSettings()
-    panel.BackgroundColor3 = mixColor(Color3.fromRGB(17, 15, 24), primaryThemeColor or SPX_ACCENT, 0.16)
+    local isGlassV2 = themeMode == "V2"
+    if glassStackLayers then
+        for depth, edgeLayer in ipairs(glassStackLayers) do
+            edgeLayer.Visible = isGlassV2
+            local stroke = edgeLayer:FindFirstChild("GlassThicknessStroke")
+            if stroke then
+                stroke.Color = (primaryThemeColor or SPX_ACCENT):Lerp(Color3.fromRGB(5, 5, 12), depth / 12)
+                stroke.Transparency = 0.30 + depth * 0.055
+            end
+        end
+    end
+    if panelRimGradient then
+        panelRimGradient.Enabled = isGlassV2
+    end
+    if panelGradient then
+        if isGlassV2 then
+            panelGradient.Rotation = 55
+            panelGradient.Color = ColorSequence.new({
+                ColorSequenceKeypoint.new(0, mixColor(primaryThemeColor or SPX_ACCENT, Color3.new(1, 1, 1), 0.35)),
+                ColorSequenceKeypoint.new(0.45, mixColor(primaryThemeColor or SPX_ACCENT, Color3.new(0, 0, 0), 0.60)),
+                ColorSequenceKeypoint.new(1, Color3.fromRGB(20, 18, 32))
+            })
+        else
+            panelGradient.Rotation = 25
+            panelGradient.Color = ColorSequence.new({
+                ColorSequenceKeypoint.new(0, Color3.fromRGB(30, 23, 45)),
+                ColorSequenceKeypoint.new(1, Color3.fromRGB(15, 14, 22))
+            })
+        end
+    end
+    panelOutline.Thickness = isGlassV2 and 1.5 or 1.15
+    panelOutline.Transparency = isGlassV2 and 0.12 or math.clamp(1 - glassBorderOpacity, 0.55, 0.92)
+    panel.BackgroundColor3 = mixColor(Color3.fromRGB(17, 15, 24), primaryThemeColor or SPX_ACCENT, isGlassV2 and 0.23 or 0.16)
     sidebar.BackgroundColor3 = mixColor(Color3.fromRGB(23, 19, 32), secondaryThemeColor or SPX_ACCENT, 0.46)
     topBar.BackgroundColor3 = mixColor(mixColor(SPX_PANEL, primaryThemeColor or SPX_ACCENT, 0.12), secondaryThemeColor or SPX_ACCENT, 0.22)
     panel.BackgroundTransparency = math.clamp(glassTransparency + 0.04, 0.05, 0.82)
@@ -4242,8 +4269,13 @@ function applyGlassSettings()
     end
     sidebar.BackgroundTransparency = math.clamp(glassTransparency + 0.05, 0, 0.9)
     topBar.BackgroundTransparency = math.clamp(glassTransparency + 0.03, 0, 0.9)
-    panelOutline.Transparency = math.clamp(1 - glassBorderOpacity, 0.55, 0.92)
-    panelOutline.Thickness = 0.9
+    if themeMode ~= "V2" then
+        panelOutline.Transparency = math.clamp(1 - glassBorderOpacity, 0.55, 0.92)
+        panelOutline.Thickness = 0.9
+    else
+        panelOutline.Transparency = 0.12
+        panelOutline.Thickness = 1.5
+    end
     floatingStroke.Transparency = 1 - glassBorderOpacity
 
     local function styleGlassSurface(surface, strokeName, tintAmount, accentColor)
@@ -4327,60 +4359,58 @@ function applyGlassSettings()
             glassBlurEffect.Enabled = false
         end
     end
-    if applyThemeVersion then applyThemeVersion() end
 end
 
-function applyThemeVersion()
-    local useV2 = themeVersion == "V2"
-    for _, edge in ipairs(themeV2Edges or {}) do
-        if edge and edge.Parent then edge.Visible = useV2 end
-    end
-    if themeV2Rim then themeV2Rim.Enabled = useV2 end
 
-    if useV2 then
-        -- V2 adapts the uploaded GlassPanel concept to Syncware's existing shell.
-        panel.BackgroundColor3 = mixColor(Color3.fromRGB(24, 20, 34), primaryThemeColor or SPX_ACCENT, 0.24)
-        panel.BackgroundTransparency = math.clamp(glassTransparency + 0.16, 0.32, 0.68)
-        panelGradient.Rotation = 55
-        panelGradient.Color = ColorSequence.new({
-            ColorSequenceKeypoint.new(0, (primaryThemeColor or SPX_ACCENT):Lerp(Color3.new(1, 1, 1), 0.28)),
-            ColorSequenceKeypoint.new(0.45, (primaryThemeColor or SPX_ACCENT):Lerp(Color3.new(0, 0, 0), 0.56)),
-            ColorSequenceKeypoint.new(1, Color3.fromRGB(17, 15, 27))
-        })
-        glassTintLayer.BackgroundColor3 = primaryThemeColor or SPX_ACCENT
-        glassTintLayer.BackgroundTransparency = math.clamp(glassTransparency + 0.52, 0.72, 0.94)
-        glassDepthLayer.BackgroundTransparency = 0.88
-        glassDepthGradient.Rotation = 55
-        glassTopReflection.BackgroundTransparency = 0.82
-        panelOutline.Color = primaryThemeColor or SPX_ACCENT
-        panelOutline.Thickness = 0.8
-        panelOutline.Transparency = 0.58
-        themeV2Rim.Transparency = 0.18
-        for i, edge in ipairs(themeV2Edges) do
-            local stroke = edge:FindFirstChild("GlassThicknessStroke")
-            if stroke then
-                stroke.Color = (primaryThemeColor or SPX_ACCENT):Lerp(Color3.new(0, 0, 0), i / 10)
-                stroke.Transparency = 0.36 + i * 0.055
-            end
-        end
-    else
-        -- Restore the existing V1 glass styling without changing user color sliders.
-        panel.BackgroundTransparency = math.clamp(glassTransparency + 0.04, 0.05, 0.82)
-        panelGradient.Rotation = 25
-        panelGradient.Color = ColorSequence.new({
-            ColorSequenceKeypoint.new(0, Color3.fromRGB(30, 23, 45)),
-            ColorSequenceKeypoint.new(1, Color3.fromRGB(15, 14, 22))
-        })
-        glassTintLayer.BackgroundTransparency = math.clamp(0.91 - glassBorderOpacity * 0.08, 0.78, 0.94)
-        glassDepthLayer.BackgroundTransparency = 0.91
-        glassDepthGradient.Rotation = 105
-        glassTopReflection.BackgroundTransparency = 0.88
-        panelOutline.Color = primaryThemeColor or SPX_ACCENT
-        panelOutline.Transparency = math.clamp(1 - glassBorderOpacity, 0.55, 0.92)
-        panelOutline.Thickness = 0.9
-    end
+addSection("Settings", "Visual Theme", "Switch between the original Syncware look and the full layered-glass treatment.")
+local themeModeCard = Instance.new("Frame")
+themeModeCard.Name = "ThemeModeCard"
+themeModeCard.Size = UDim2.new(1, -4, 0, 48)
+themeModeCard.BackgroundColor3 = SPX_CARD
+themeModeCard.BackgroundTransparency = glassTransparency
+themeModeCard.BorderSizePixel = 0
+themeModeCard.Parent = pages.Settings
+table.insert(glassCardFrames, themeModeCard)
+Instance.new("UICorner", themeModeCard).CornerRadius = UDim.new(0, 10)
+local themeModeLabel = Instance.new("TextLabel")
+themeModeLabel.BackgroundTransparency = 1
+themeModeLabel.Position = UDim2.fromOffset(12, 0)
+themeModeLabel.Size = UDim2.new(0.48, -12, 1, 0)
+themeModeLabel.Font = Enum.Font.GothamMedium
+themeModeLabel.Text = "Interface theme"
+themeModeLabel.TextColor3 = SPX_TEXT
+themeModeLabel.TextSize = 11
+themeModeLabel.TextXAlignment = Enum.TextXAlignment.Left
+themeModeLabel.Parent = themeModeCard
+local themeModeButton = Instance.new("TextButton")
+themeModeButton.Name = "ThemeModeButton"
+themeModeButton.AnchorPoint = Vector2.new(1, 0.5)
+themeModeButton.Position = UDim2.new(1, -10, 0.5, 0)
+themeModeButton.Size = UDim2.fromOffset(132, 31)
+themeModeButton.BackgroundColor3 = mixColor(SPX_CARD, SPX_ACCENT, 0.18)
+themeModeButton.BackgroundTransparency = 0.12
+themeModeButton.BorderSizePixel = 0
+themeModeButton.Font = Enum.Font.GothamMedium
+themeModeButton.TextColor3 = SPX_TEXT
+themeModeButton.TextSize = 10
+themeModeButton.AutoButtonColor = false
+themeModeButton.Parent = themeModeCard
+Instance.new("UICorner", themeModeButton).CornerRadius = UDim.new(0, 8)
+local themeModeStroke = Instance.new("UIStroke")
+themeModeStroke.Color = SPX_ACCENT
+themeModeStroke.Transparency = 0.52
+themeModeStroke.Thickness = 0.8
+themeModeStroke.Parent = themeModeButton
+local function refreshThemeModeButton()
+    themeModeButton.Text = themeMode == "V2" and "V2 · Glass  ▾" or "V1 · Classic  ▾"
 end
-
+refreshThemeModeButton()
+themeModeButton.Activated:Connect(function()
+    themeMode = themeMode == "V1" and "V2" or "V1"
+    refreshThemeModeButton()
+    applyGlassSettings()
+    saveSettings()
+end)
 
 addSection("Settings", "UI Size", "Choose a comfortable interface size. Your selection is saved automatically.")
 local uiSizeCard = Instance.new("Frame")
@@ -4619,13 +4649,6 @@ function addActionButton(pageName, label, callback, danger)
     b.MouseButton1Click:Connect(callback)
     return b
 end
-
-themeVersionButton = addActionButton("Settings", "Theme Version: " .. themeVersion .. "  ·  Switch to " .. (themeVersion == "V1" and "V2" or "V1"), function()
-    themeVersion = themeVersion == "V1" and "V2" or "V1"
-    applyThemeVersion()
-    themeVersionButton.Text = "Theme Version: " .. themeVersion .. "  ·  Switch to " .. (themeVersion == "V1" and "V2" or "V1")
-    saveSettings()
-end)
 
 addSection("Interaction", "Pickup Automation", "Automatically activates normal ammo and medkit prompts when they appear.")
 addToggle("Interaction", "AutoPickup", "Auto Pickup", "Automatically picks up ammo boxes and medkits when their normal prompt appears.")
@@ -6124,8 +6147,8 @@ addActionButton("Settings", "Reset settings", function()
     primaryHue, primarySaturation, primaryColorBrightness = 0.73, 0.58, 0.96
     secondaryHue, secondarySaturation, secondaryColorBrightness = 0.50, 0.58, 0.82
     glassTransparency, glassBlur, glassBorderOpacity = 0.28, 12, 0.42
-    themeVersion = "V1"
-    if themeVersionButton then themeVersionButton.Text = "Theme Version: V1  ·  Switch to V2" end
+    themeMode = "V1"
+    if themeModeButton then refreshThemeModeButton() end
     uiSizeMode = "Auto"
     if refreshUISizeDropdown then refreshUISizeDropdown() end
     if uiSizeOptions then uiSizeOptions.Visible = false end
