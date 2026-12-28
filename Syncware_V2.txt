@@ -4124,12 +4124,22 @@ function applyThemeColors()
 end
 
 function applyThemeGradientSettings()
-    -- One shared theme gradient: Primary at the upper-left, blending smoothly
-    -- into Secondary at the lower-right. Both endpoints come directly from
-    -- the color controls in Settings (including their brightness values).
+    -- Main surfaces use darker shades derived from the configured theme colors.
+    -- Slider fills remain independent and keep the full-brightness theme gradient.
     local primary = primaryThemeColor or SPX_ACCENT
     local secondary = secondaryThemeColor or SPX_ACCENT
-    local midpoint = mixColor(primary, secondary, 0.5)
+    local surfaceDarkening = 0.58
+    local panelPrimary = Color3.new(
+        primary.R * surfaceDarkening,
+        primary.G * surfaceDarkening,
+        primary.B * surfaceDarkening
+    )
+    local panelSecondary = Color3.new(
+        secondary.R * surfaceDarkening,
+        secondary.G * surfaceDarkening,
+        secondary.B * surfaceDarkening
+    )
+    local midpoint = mixColor(panelPrimary, panelSecondary, 0.5)
 
     local function applyThemeGradient(surface)
         if not surface or not surface.Parent then return end
@@ -4145,9 +4155,9 @@ function applyThemeGradientSettings()
         surface.BackgroundColor3 = Color3.new(1, 1, 1)
         gradient.Rotation = 45
         gradient.Color = ColorSequence.new({
-            ColorSequenceKeypoint.new(0, primary),
+            ColorSequenceKeypoint.new(0, panelPrimary),
             ColorSequenceKeypoint.new(0.5, midpoint),
-            ColorSequenceKeypoint.new(1, secondary)
+            ColorSequenceKeypoint.new(1, panelSecondary)
         })
         gradient.Transparency = NumberSequence.new(0)
     end
