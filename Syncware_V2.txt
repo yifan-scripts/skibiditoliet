@@ -4058,7 +4058,7 @@ mapInfo.Parent = mapCard
 
 addInfoCard("FEATURES", "Independent controls", "Player, pickup, stand, vault and notification options.", Color3.fromRGB(105, 174, 190))
 addInfoCard("DETECTION RULES", "2 / 3 collection threshold", "Provisional at 2 collections; confirmed at 3.", Color3.fromRGB(210, 165, 105))
-addInfoCard("INTERFACE", "Glass UI enabled", "Customize theme colors, scale and display preferences in Settings.", Color3.fromRGB(155, 145, 205))
+addInfoCard("INTERFACE", "Purple gradient UI", "Customize theme colors, scale and display preferences in Settings.", Color3.fromRGB(155, 145, 205))
 
 -- Persistent high-contrast text styling for the two dark-background pages.
 -- This is reapplied after theme changes and after the skin catalog is built,
@@ -4124,8 +4124,10 @@ function applyThemeColors()
 end
 
 function applyGlassSettings()
-    -- Keep the existing appearance sliders, using one consistent dark-purple UI.
-    local accent = primaryThemeColor or SPX_ACCENT
+    -- The main panel uses a real, visible diagonal purple gradient.
+    -- Secondary color remains active on the sidebar/side-task area and UI accents.
+    local primary = primaryThemeColor or SPX_ACCENT
+    local secondary = secondaryThemeColor or SPX_ACCENT
 
     local function applyGradient(surface, upperColor, middleColor, lowerColor)
         if not surface or not surface.Parent then return end
@@ -4135,6 +4137,9 @@ function applyGlassSettings()
             gradient.Name = "SyncwareSurfaceGradient"
             gradient.Parent = surface
         end
+        -- UIGradient multiplies its colors by BackgroundColor3. A white base
+        -- lets the intended purple colors render at their actual strength.
+        surface.BackgroundColor3 = Color3.new(1, 1, 1)
         gradient.Rotation = 45
         gradient.Color = ColorSequence.new({
             ColorSequenceKeypoint.new(0, upperColor),
@@ -4144,41 +4149,51 @@ function applyGlassSettings()
         gradient.Transparency = NumberSequence.new(0)
     end
 
-    local panelTop = mixColor(Color3.fromRGB(48, 34, 68), accent, 0.10)
-    local panelMiddle = Color3.fromRGB(29, 21, 43)
-    local panelBottom = Color3.fromRGB(13, 11, 21)
-    panel.BackgroundColor3 = Color3.fromRGB(24, 18, 35)
-    panel.BackgroundTransparency = math.clamp(glassTransparency + 0.04, 0.05, 0.82)
+    -- Main surface: muted purple at the upper-left, deep charcoal-purple at
+    -- the lower-right. Keep the gradient visible instead of washing it out.
+    local panelTop = mixColor(Color3.fromRGB(75, 52, 103), primary, 0.10)
+    local panelMiddle = Color3.fromRGB(39, 28, 57)
+    local panelBottom = Color3.fromRGB(17, 13, 26)
+    panel.BackgroundTransparency = math.clamp(glassTransparency + 0.04, 0.05, 0.48)
     applyGradient(panel, panelTop, panelMiddle, panelBottom)
 
-    sidebar.BackgroundColor3 = Color3.fromRGB(25, 19, 37)
-    sidebar.BackgroundTransparency = math.clamp(glassTransparency + 0.05, 0, 0.9)
-    applyGradient(sidebar, Color3.fromRGB(43, 31, 59), Color3.fromRGB(25, 19, 37), Color3.fromRGB(14, 12, 23))
+    -- Preserve the secondary color's role on the left-side navigation/task area.
+    local sideTop = mixColor(Color3.fromRGB(52, 39, 69), secondary, 0.48)
+    local sideMiddle = mixColor(Color3.fromRGB(28, 22, 40), secondary, 0.25)
+    local sideBottom = Color3.fromRGB(15, 12, 23)
+    sidebar.BackgroundTransparency = math.clamp(glassTransparency + 0.05, 0, 0.48)
+    applyGradient(sidebar, sideTop, sideMiddle, sideBottom)
 
-    topBar.BackgroundColor3 = Color3.fromRGB(29, 21, 42)
-    topBar.BackgroundTransparency = math.clamp(glassTransparency + 0.03, 0, 0.9)
-    applyGradient(topBar, Color3.fromRGB(48, 35, 67), Color3.fromRGB(29, 21, 43), Color3.fromRGB(16, 13, 25))
+    local topUpper = mixColor(Color3.fromRGB(58, 43, 78), secondary, 0.24)
+    local topMiddle = mixColor(Color3.fromRGB(32, 24, 46), primary, 0.12)
+    local topLower = Color3.fromRGB(17, 13, 25)
+    topBar.BackgroundTransparency = math.clamp(glassTransparency + 0.03, 0, 0.48)
+    applyGradient(topBar, topUpper, topMiddle, topLower)
 
-    panelOutline.Color = accent
+    panelOutline.Color = primary
     panelOutline.Thickness = 1.05
     panelOutline.Transparency = math.clamp(1 - glassBorderOpacity, 0.55, 0.92)
     floatingStroke.Transparency = 1 - glassBorderOpacity
 
-    -- Apply the same diagonal color direction to the UI's cards and action rows.
+    -- Give cards a restrained purple gradient too, with a secondary-color
+    -- influence so the two theme colors remain visible throughout the UI.
     for _, card in ipairs(glassCardFrames) do
         if card and card.Parent then
-            local base = card.BackgroundColor3
-            local upper = mixColor(base, Color3.fromRGB(91, 68, 119), 0.24)
-            local middle = mixColor(base, Color3.fromRGB(39, 29, 55), 0.30)
-            local lower = mixColor(base, Color3.fromRGB(13, 11, 21), 0.48)
-            applyGradient(card, upper, middle, lower)
+            local base
             if card:GetAttribute("SyncwareSettingsAction") then
+                base = Color3.fromRGB(61, 48, 78)
                 card.BackgroundTransparency = math.clamp(glassTransparency - 0.12, 0.08, 0.28)
             elseif card:GetAttribute("SyncwareSkinAction") then
+                base = Color3.fromRGB(49, 40, 65)
                 card.BackgroundTransparency = math.clamp(glassTransparency - 0.06, 0.10, 0.32)
             else
-                card.BackgroundTransparency = math.clamp(glassTransparency + 0.08, 0, 0.95)
+                base = Color3.fromRGB(35, 27, 49)
+                card.BackgroundTransparency = math.clamp(glassTransparency + 0.08, 0, 0.48)
             end
+            local upper = mixColor(mixColor(base, Color3.fromRGB(91, 68, 119), 0.28), secondary, 0.16)
+            local middle = mixColor(base, primary, 0.10)
+            local lower = mixColor(Color3.fromRGB(13, 11, 21), secondary, 0.08)
+            applyGradient(card, upper, middle, lower)
         end
     end
 
