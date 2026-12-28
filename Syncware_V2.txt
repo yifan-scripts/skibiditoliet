@@ -2967,7 +2967,8 @@ tabInfo = {
     {"Notifications", "notifications", "Notification preferences"},
     {"Privacy", "privacy", "Streamer and username privacy"},
     {"Settings", "settings", "Theme settings and preferences"},
-    {"Credits", "credits", "About Syncware"}
+    {"Credits", "credits", "About Syncware"},
+    {"Changelog", "changelog", "Dated release notes and update history"}
 }
 
 function createPage(name)
@@ -3140,6 +3141,11 @@ local function drawTabIcon(parent, kind)
     elseif kind == "credits" then
         iconCircle(parent, 2, 2, 18, 18, 1.5); iconCircle(parent, 10, 5, 2, 2, 1)
         iconLine(parent, 11, 9, 2, 7, 0); iconLine(parent, 9, 16, 6, 1.5, 0)
+    elseif kind == "changelog" then
+        iconBox(parent, 4, 2, 15, 19, 2)
+        iconLine(parent, 9, 7, 2, 1.5, 0); iconLine(parent, 14, 7, 5, 1.5, 0)
+        iconLine(parent, 9, 12, 2, 1.5, 0); iconLine(parent, 14, 12, 5, 1.5, 0)
+        iconLine(parent, 9, 17, 2, 1.5, 0); iconLine(parent, 14, 17, 5, 1.5, 0)
     end
 end
 
@@ -3149,7 +3155,7 @@ local navCategoryByName = {
     ["Gun Skins"] = "SKIN CHANGER", ["Knife Skins"] = "SKIN CHANGER",
     World = "WORLD", Stands = "WORLD", Vaults = "WORLD",
     Notifications = "PREFERENCES", Privacy = "PREFERENCES", Settings = "PREFERENCES",
-    Credits = "ABOUT"
+    Credits = "ABOUT", Changelog = "ABOUT"
 }
 local categoryOrder = {"GENERAL", "WORLD", "PREFERENCES", "ABOUT"}
 local categorySeen = {}
@@ -3280,17 +3286,17 @@ for _, info in ipairs(tabInfo) do
         for tabName, nav in pairs(navButtons) do
             local selected = tabName == name
             nav.BackgroundTransparency = selected and 0.18 or 1
-            nav.BackgroundColor3 = selected and SPX_CARD:Lerp(SPX_ACCENT, 0.18) or SPX_CARD
+            nav.BackgroundColor3 = selected and SPX_ACCENT or SPX_CARD
             if navLabels[tabName] then
                 navLabels[tabName].TextColor3 = selected and SPX_TEXT or SPX_MUTED
             end
             if navSelectionBars[tabName] then
                 navSelectionBars[tabName].Visible = selected
-                navSelectionBars[tabName].BackgroundColor3 = SPX_ACCENT:Lerp(Color3.fromRGB(255, 255, 255), 0.10)
+                navSelectionBars[tabName].BackgroundColor3 = SPX_ACCENT
             end
             if navIconPlates[tabName] then
-                navIconPlates[tabName].BackgroundColor3 = SPX_CARD:Lerp(SPX_ACCENT, 0.22)
-                navIconPlates[tabName].BackgroundTransparency = selected and 0.88 or 1
+                navIconPlates[tabName].BackgroundColor3 = SPX_ACCENT
+                navIconPlates[tabName].BackgroundTransparency = selected and 0.72 or 1
             end
         end
     end)
@@ -3396,8 +3402,7 @@ function addToggle(pageName, key, label, description, previewColor)
     local function paint()
         local on = enabled[key] == true
         button.Text = on and "ON" or "OFF"
-        button.BackgroundColor3 = on
-            and SPX_CARD:Lerp(SPX_ACCENT, 0.24)
+        button.BackgroundColor3 = on and SPX_ACCENT
             or (pageName == "Settings" and Color3.fromRGB(91, 79, 108) or Color3.fromRGB(62, 56, 70))
         button.TextColor3 = Color3.fromRGB(255, 255, 255)
     end
@@ -3814,6 +3819,98 @@ addCreditCard("DESIGN NOTES", "A cleaner experience", "The dark glass-inspired l
 addCreditCard("APPRECIATION", "Thank you for using Syncware", "Thanks to everyone who shares feedback, reports issues, and helps identify what can be improved. Your testing helps guide future updates.", Color3.fromRGB(238, 180, 105), 96)
 addCreditCard("IMPORTANT", "Client-side project", "Settings and visual changes are local to your client. Feature availability and behavior may vary with game updates. Use the script responsibly and respect other players.", Color3.fromRGB(190, 155, 225), 96)
 
+-- Changelog page: newest dated release notes should be added at the top.
+addSection("Changelog", "UPDATE HISTORY", "+ Added    - Removed    ~ Adjusted / Fixed")
+
+-- Each date is its own release section. Keep the creation order explicitly,
+-- so the newest dated section stays at the top of the scrolling list.
+local changelogEntryOrder = 0
+
+function addChangelogEntry(dateText, heading, body, isLatest)
+    changelogEntryOrder += 1
+    local lineCount = 0
+    for _ in string.gmatch(body, "\n") do
+        lineCount += 1
+    end
+    lineCount += 1
+    local descriptionHeight = math.max(30, lineCount * 18)
+    local cardHeight = 58 + descriptionHeight
+
+    local card = Instance.new("Frame")
+    card.Name = "Changelog_" .. string.gsub(dateText .. "_" .. heading, "%W", "")
+    card.LayoutOrder = changelogEntryOrder
+    card.Size = UDim2.new(1, -4, 0, cardHeight)
+    card.BackgroundColor3 = SPX_CARD:Lerp(isLatest and SPX_ACCENT or Color3.fromRGB(115, 126, 150), 0.08)
+    card.BackgroundTransparency = math.min(glassTransparency, 0.18)
+    card.BorderSizePixel = 0
+    card.Parent = pages.Changelog
+    table.insert(glassCardFrames, card)
+    Instance.new("UICorner", card).CornerRadius = UDim.new(0, 10)
+
+    local stroke = Instance.new("UIStroke")
+    stroke.Color = isLatest and SPX_ACCENT or Color3.fromRGB(112, 119, 139)
+    stroke.Transparency = 0.76
+    stroke.Thickness = 1
+    stroke.Parent = card
+
+    local accent = Instance.new("Frame")
+    accent.Size = UDim2.new(0, 3, 1, -22)
+    accent.Position = UDim2.fromOffset(10, 11)
+    accent.BackgroundColor3 = isLatest and SPX_ACCENT or Color3.fromRGB(137, 145, 169)
+    accent.BorderSizePixel = 0
+    accent.Parent = card
+    Instance.new("UICorner", accent).CornerRadius = UDim.new(1, 0)
+
+    local date = Instance.new("TextLabel")
+    date.BackgroundTransparency = 1
+    date.Position = UDim2.fromOffset(23, 10)
+    date.Size = UDim2.new(1, -35, 0, 14)
+    date.Font = Enum.Font.GothamBold
+    date.Text = string.upper(dateText) .. (isLatest and "  •  LATEST" or "")
+    date.TextColor3 = isLatest and SPX_ACCENT or SPX_MUTED
+    date.TextSize = 9
+    date.TextXAlignment = Enum.TextXAlignment.Left
+    date.Parent = card
+
+    local title = Instance.new("TextLabel")
+    title.BackgroundTransparency = 1
+    title.Position = UDim2.fromOffset(23, 28)
+    title.Size = UDim2.new(1, -35, 0, 19)
+    title.Font = Enum.Font.GothamBold
+    title.Text = heading
+    title.TextColor3 = SPX_TEXT
+    title.TextSize = 12
+    title.TextXAlignment = Enum.TextXAlignment.Left
+    title.Parent = card
+
+    local description = Instance.new("TextLabel")
+    description.BackgroundTransparency = 1
+    description.Position = UDim2.fromOffset(23, 51)
+    description.Size = UDim2.new(1, -35, 0, descriptionHeight)
+    description.Font = Enum.Font.Gotham
+    description.Text = body
+    description.TextColor3 = Color3.fromRGB(205, 198, 218)
+    description.TextSize = 10
+    description.TextWrapped = true
+    description.TextYAlignment = Enum.TextYAlignment.Top
+    description.TextXAlignment = Enum.TextXAlignment.Left
+    description.Parent = card
+    return card
+end
+
+addChangelogEntry("December 27, 2026", "UI and Skin Updates", "+ Gradient UI: Added a gradient visual throughout the entire interface.\n~ Loading / Intro: Optimized the loading and intro screens.\n+ Skin Changer: Added new skins to the Gun and Knife Skin Changer tabs.", true)
+
+addChangelogEntry("December 26, 2026", "Visual Updates", "+ Glass UI: Refined the interface with a more glass-like appearance.\n+ Slider Gradients: Added gradients to sliders based on the Primary and Secondary colors in Settings.", false)
+
+addChangelogEntry("December 25, 2026", "Pickup and UI Updates", "+ Auto Ammo Pickup.\n+ Auto Medkit Pickup: Added an adjustable health-percentage threshold.\n+ Stand Items: Automatically holds when a stand item becomes available.\n~ Overview and Credits: Optimized both tabs.\n+ Credits: Added a Join Discord button at the bottom of the tab.\n~ Navigation: Updated side-tab icons and visuals.\n~ Background Blur: Blur is now active only while the panel is open and fades out after it closes.", false)
+
+addChangelogEntry("December 24, 2026", "Interaction and Feature Updates", "+ Instant Prompt: Added instant item pickup without holding the prompt (risky).\n~ Blood Stand Highlights and Timer: Highlights now turn white when the stand is drunk instead of disappearing, and the timer is now accurate.\n- Voice Modification: Removed.\n- Aimbot: Removed.\n~ Proximity: Adjusted its behavior and added sliders for activation time and distance.", false)
+
+addChangelogEntry("December 23, 2026", "Skin Changer and Chat Commands", "+ Skin Changer tab: Added client-side gun and fist skin selection, including unreleased and developer-exclusive skins.\n+ Chat Commands: Added server-hop and rejoin commands: ;serverhop or ;sh, and ;rejoin or ;rj.", false)
+
+addChangelogEntry("December 22, 2026", "Playerboard and Vault Updates", "+ Hide Username: Randomizes your username on the playerboard.\n+ Streamer Mode: Randomizes everyone's usernames on the playerboard.\n+ Stun Trap Toggle: Restored the Stun Trap ESP toggle in the Vaults tab.\n+ Vault ESP: Added a color demonstration for each Vault ESP option.\n~ Brightness Changer: Added more categories and made each slider independent.", false)
+
+addChangelogEntry("December 21, 2026", "Brightness and ESP Updates", "+ Brightness Changer: Added a slider to adjust game brightness.\n~ Vault Highlights: Fixed some vaults appearing in the wrong category.\n- Shotgun ESP: Removed.\n- Stun Trap ESP: Removed.", false)
 
 -- Discord invite: copy to clipboard using the executor's available clipboard API.
 do
