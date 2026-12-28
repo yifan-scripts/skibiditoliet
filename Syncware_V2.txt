@@ -4139,7 +4139,8 @@ function applyThemeGradientSettings()
     -- gradually darkens across the rest of the surface instead of feeling
     -- like two large blocks of color. Dense samples keep the curve seamless.
     local gradientKeypoints = {}
-    local gradientSteps = 20
+    -- Roblox ColorSequence supports at most 20 keypoints; use 19 to stay within the limit.
+    local gradientSteps = 18
     for step = 0, gradientSteps do
         local t = step / gradientSteps
         local easedT = t ^ 1.18
