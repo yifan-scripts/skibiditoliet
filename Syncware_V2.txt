@@ -3279,18 +3279,24 @@ for _, info in ipairs(tabInfo) do
         pageSubtitle.Text = description
         for tabName, nav in pairs(navButtons) do
             local selected = tabName == name
-            nav.BackgroundTransparency = selected and 0.18 or 1
-            nav.BackgroundColor3 = selected and SPX_ACCENT or SPX_CARD
+            -- Keep the selected tab integrated with the panel theme instead
+            -- of flashing as a solid accent-colored block.
+            nav.BackgroundTransparency = selected and 0.30 or 1
+            nav.BackgroundColor3 = selected
+                and mixColor(SPX_CARD, SPX_ACCENT, 0.18)
+                or SPX_CARD
             if navLabels[tabName] then
                 navLabels[tabName].TextColor3 = selected and SPX_TEXT or SPX_MUTED
             end
             if navSelectionBars[tabName] then
                 navSelectionBars[tabName].Visible = selected
-                navSelectionBars[tabName].BackgroundColor3 = SPX_ACCENT
+                navSelectionBars[tabName].BackgroundColor3 =
+                    mixColor(SPX_ACCENT, Color3.fromRGB(255, 255, 255), 0.10)
             end
             if navIconPlates[tabName] then
-                navIconPlates[tabName].BackgroundColor3 = SPX_ACCENT
-                navIconPlates[tabName].BackgroundTransparency = selected and 0.72 or 1
+                navIconPlates[tabName].BackgroundColor3 =
+                    mixColor(SPX_CARD, SPX_ACCENT, 0.22)
+                navIconPlates[tabName].BackgroundTransparency = selected and 0.88 or 1
             end
         end
     end)
@@ -3396,7 +3402,8 @@ function addToggle(pageName, key, label, description, previewColor)
     local function paint()
         local on = enabled[key] == true
         button.Text = on and "ON" or "OFF"
-        button.BackgroundColor3 = on and SPX_ACCENT
+        button.BackgroundColor3 = on
+            and mixColor(SPX_CARD, SPX_ACCENT, 0.24)
             or (pageName == "Settings" and Color3.fromRGB(91, 79, 108) or Color3.fromRGB(62, 56, 70))
         button.TextColor3 = Color3.fromRGB(255, 255, 255)
     end
@@ -4286,7 +4293,7 @@ local function refreshUISizeDropdown()
     uiSizeDropdown.Text = uiSizeMode .. "  ▾"
     for name, optionButton in pairs(uiSizeButtons) do
         optionButton.BackgroundColor3 = name == uiSizeMode
-            and mixColor(SPX_ACCENT, Color3.fromRGB(255, 255, 255), 0.12)
+            and mixColor(SPX_PANEL, SPX_ACCENT, 0.18)
             or mixColor(SPX_PANEL, SPX_ACCENT, 0.08)
     end
 end
