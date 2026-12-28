@@ -4151,12 +4151,14 @@ function applyThemeGradientSettings()
     end
     local panelGradient = ColorSequence.new(gradientKeypoints)
 
-    local function applyThemeGradient(surface)
+    local function applySinglePanelGradient(surface)
         if not surface or not surface.Parent then return end
-        local gradient = surface:FindFirstChildOfClass("UIGradient")
+        local gradient = surface:FindFirstChild("SyncwarePanelGradient")
+            or surface:FindFirstChild("SyncwareThemeGradient")
+            or surface:FindFirstChildOfClass("UIGradient")
         if not gradient then
             gradient = Instance.new("UIGradient")
-            gradient.Name = "SyncwareThemeGradient"
+            gradient.Name = "SyncwarePanelGradient"
             gradient.Parent = surface
         end
         surface.BackgroundColor3 = Color3.new(1, 1, 1)
@@ -4165,12 +4167,27 @@ function applyThemeGradientSettings()
         gradient.Transparency = NumberSequence.new(0)
     end
 
+    -- The panel owns the ONLY theme gradient. Separate gradients on the
+    -- sidebar/top bar made the color restart at their edges, which looked
+    -- like distinct blocks instead of one long blend across the interface.
     panel.BackgroundTransparency = math.clamp(glassTransparency + 0.04, 0.05, 0.48)
-    sidebar.BackgroundTransparency = math.clamp(glassTransparency + 0.05, 0, 0.48)
-    topBar.BackgroundTransparency = math.clamp(glassTransparency + 0.03, 0, 0.48)
-    applyThemeGradient(panel)
-    applyThemeGradient(sidebar)
-    applyThemeGradient(topBar)
+    applySinglePanelGradient(panel)
+
+    local function makeSurfaceRevealParent(surface, transparency)
+        if not surface or not surface.Parent then return end
+        for _, child in ipairs(surface:GetChildren()) do
+            if child:IsA("UIGradient") and child.Name ~= "GlassWashGradient" then
+                child:Destroy()
+            end
+        end
+        surface.BackgroundColor3 = Color3.fromRGB(10, 10, 16)
+        surface.BackgroundTransparency = transparency
+    end
+
+    -- These transparent glass layers reveal the same parent gradient rather
+    -- than drawing their own independently restarted color transitions.
+    makeSurfaceRevealParent(sidebar, math.clamp(glassTransparency + 0.05, 0.12, 0.62))
+    makeSurfaceRevealParent(topBar, math.clamp(glassTransparency + 0.03, 0.10, 0.60))
 
     panelOutline.Color = primary
     panelOutline.Thickness = 1.05
@@ -4187,7 +4204,14 @@ function applyThemeGradientSettings()
             else
                 card.BackgroundTransparency = math.clamp(glassTransparency + 0.08, 0, 0.48)
             end
-            applyThemeGradient(card)
+            -- Cards use a neutral translucent glass surface so the single
+            -- parent gradient remains continuous behind them.
+            card.BackgroundColor3 = Color3.fromRGB(10, 10, 16)
+            for _, child in ipairs(card:GetChildren()) do
+                if child:IsA("UIGradient") and child.Name == "SyncwareThemeGradient" then
+                    child:Destroy()
+                end
+            end
         end
     end
 
