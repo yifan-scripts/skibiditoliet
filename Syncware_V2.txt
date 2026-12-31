@@ -737,11 +737,11 @@ function repositionNotifications()
 
             TweenService:Create(
                 frame,
-                TweenInfo.new(0.25, Enum.EasingStyle.Quint),
+                TweenInfo.new(0.3, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
                 {
                     Position = UDim2.new(
-                        1, -300,
-                        0, 35 + ((index - 1) * 92)
+                        1, -370,
+                        0, 35 + ((index - 1) * 116)
                     )
                 }
             ):Play()
@@ -797,24 +797,89 @@ function notify(player)
     local playerName = player and player.Name or "Unknown player"
     local colorInfo = getPlayerColorInfo(player)
 
+    -- Layered glass-style notification card.
     local frame = Instance.new("Frame")
     frame.Name = "BloodBagNotification"
-    frame.Size = UDim2.fromOffset(280, 82)
-    frame.Position = UDim2.new(1, 20, 0, 35)
-    frame.BackgroundColor3 = Color3.fromRGB(25, 25, 33)
+    frame.Size = UDim2.fromOffset(350, 104)
+    frame.Position = UDim2.new(1, 24, 0, 35)
+    frame.BackgroundColor3 = Color3.fromRGB(18, 20, 30)
+    frame.BackgroundTransparency = 0.12
     frame.BorderSizePixel = 0
+    frame.ClipsDescendants = true
     frame.Parent = notificationGui
 
-    Instance.new("UICorner", frame).CornerRadius = UDim.new(0, 10)
+    Instance.new("UICorner", frame).CornerRadius = UDim.new(0, 15)
+
+    local glassGradient = Instance.new("UIGradient")
+    glassGradient.Rotation = 18
+    glassGradient.Color = ColorSequence.new({
+        ColorSequenceKeypoint.new(0, Color3.fromRGB(39, 42, 58)),
+        ColorSequenceKeypoint.new(0.52, Color3.fromRGB(22, 25, 38)),
+        ColorSequenceKeypoint.new(1, Color3.fromRGB(13, 15, 25))
+    })
+    glassGradient.Parent = frame
 
     local stroke = Instance.new("UIStroke")
     stroke.Color = COLORS.BloodBags
-    stroke.Thickness = 1.5
+    stroke.Thickness = 1.35
+    stroke.Transparency = 0.12
     stroke.Parent = frame
 
+    local strokeGradient = Instance.new("UIGradient")
+    strokeGradient.Rotation = 25
+    strokeGradient.Color = ColorSequence.new({
+        ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 255, 255)),
+        ColorSequenceKeypoint.new(0.35, COLORS.BloodBags),
+        ColorSequenceKeypoint.new(1, Color3.fromRGB(91, 96, 122))
+    })
+    strokeGradient.Parent = stroke
+
+    -- Soft reflective sheen across the upper edge.
+    local sheen = Instance.new("Frame")
+    sheen.Name = "GlassSheen"
+    sheen.Size = UDim2.new(1, 0, 0, 2)
+    sheen.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+    sheen.BackgroundTransparency = 0.35
+    sheen.BorderSizePixel = 0
+    sheen.Parent = frame
+
+    local accent = Instance.new("Frame")
+    accent.Name = "AccentRail"
+    accent.Size = UDim2.new(0, 3, 1, -26)
+    accent.Position = UDim2.fromOffset(0, 13)
+    accent.BackgroundColor3 = COLORS.BloodBags
+    accent.BorderSizePixel = 0
+    accent.Parent = frame
+    Instance.new("UICorner", accent).CornerRadius = UDim.new(1, 0)
+
+    local icon = Instance.new("Frame")
+    icon.Name = "StatusIcon"
+    icon.Size = UDim2.fromOffset(34, 34)
+    icon.Position = UDim2.fromOffset(17, 17)
+    icon.BackgroundColor3 = COLORS.BloodBags
+    icon.BackgroundTransparency = 0.84
+    icon.BorderSizePixel = 0
+    icon.Parent = frame
+    Instance.new("UICorner", icon).CornerRadius = UDim.new(1, 0)
+
+    local iconStroke = Instance.new("UIStroke")
+    iconStroke.Color = COLORS.BloodBags
+    iconStroke.Transparency = 0.35
+    iconStroke.Thickness = 1
+    iconStroke.Parent = icon
+
+    local iconText = Instance.new("TextLabel")
+    iconText.Size = UDim2.fromScale(1, 1)
+    iconText.BackgroundTransparency = 1
+    iconText.Text = "!"
+    iconText.TextColor3 = COLORS.BloodBags
+    iconText.Font = Enum.Font.GothamBlack
+    iconText.TextSize = 21
+    iconText.Parent = icon
+
     local heading = Instance.new("TextLabel")
-    heading.Size = UDim2.new(1, -20, 0, 28)
-    heading.Position = UDim2.fromOffset(12, 7)
+    heading.Size = UDim2.new(1, -78, 0, 22)
+    heading.Position = UDim2.fromOffset(62, 15)
     heading.BackgroundTransparency = 1
     heading.Text = "BLOOD BAG COLLECTED"
     heading.TextColor3 = COLORS.BloodBags
@@ -823,18 +888,41 @@ function notify(player)
     heading.TextXAlignment = Enum.TextXAlignment.Left
     heading.Parent = frame
 
+    local status = Instance.new("TextLabel")
+    status.Size = UDim2.fromOffset(68, 18)
+    status.Position = UDim2.new(1, -84, 0, 17)
+    status.BackgroundColor3 = COLORS.BloodBags
+    status.BackgroundTransparency = 0.86
+    status.BorderSizePixel = 0
+    status.Text = "DETECTED"
+    status.TextColor3 = COLORS.BloodBags
+    status.Font = Enum.Font.GothamBold
+    status.TextSize = 8
+    status.Parent = frame
+    Instance.new("UICorner", status).CornerRadius = UDim.new(1, 0)
+
+    local divider = Instance.new("Frame")
+    divider.Size = UDim2.new(1, -80, 0, 1)
+    divider.Position = UDim2.fromOffset(62, 43)
+    divider.BackgroundColor3 = Color3.fromRGB(150, 157, 180)
+    divider.BackgroundTransparency = 0.78
+    divider.BorderSizePixel = 0
+    divider.Parent = frame
+
     local detail = Instance.new("TextLabel")
-    detail.Size = UDim2.new(1, -20, 0, 28)
-    detail.Position = UDim2.fromOffset(12, 38)
+    detail.Size = UDim2.new(1, -80, 0, 34)
+    detail.Position = UDim2.fromOffset(62, 53)
     detail.BackgroundTransparency = 1
     detail.RichText = true
-    detail.Text = "Likely Infected: " .. escapeRichText(playerName)
-        .. " • <font color=\"" .. colorInfo.hex .. "\">"
-        .. colorInfo.name .. "</font>"
-    detail.TextColor3 = Color3.new(1, 1, 1)
+    detail.Text = "Likely Infected: <b>" .. escapeRichText(playerName) .. "</b>"
+        .. "  <font color=\"" .. colorInfo.hex .. "\">• "
+        .. string.upper(colorInfo.name) .. "</font>"
+    detail.TextColor3 = Color3.fromRGB(218, 221, 232)
     detail.Font = Enum.Font.Gotham
     detail.TextSize = 12
     detail.TextXAlignment = Enum.TextXAlignment.Left
+    detail.TextYAlignment = Enum.TextYAlignment.Center
+    detail.TextTruncate = Enum.TextTruncate.AtEnd
     detail.Parent = frame
 
     table.insert(notifications, frame)
@@ -858,15 +946,16 @@ function notify(player)
         local tween = TweenService:Create(
             frame,
             TweenInfo.new(
-                0.4,
+                0.45,
                 Enum.EasingStyle.Quint,
                 Enum.EasingDirection.In
             ),
             {
                 Position = UDim2.new(
-                    1, 20,
+                    1, 24,
                     0, frame.Position.Y.Offset
-                )
+                ),
+                BackgroundTransparency = 1
             }
         )
 
@@ -1177,32 +1266,27 @@ function clearSuspectTracking()
     table.clear(suspectSlots)
 end
 
--- The local HUD identifies intermission by its exact label text. Clear once
--- when the countdown reaches 0:05 (about 60 seconds into a ~1:05 break).
+-- The local HUD identifies intermission by its exact label text. Clear the
+-- previous round's suspect data as soon as intermission begins, rather than
+-- waiting for the final 0:05 tick (which can be skipped during HUD rebuilds).
 intermissionCycleActive = false
 intermissionCleared = false
-function parseCountdown(text)
-    if type(text) ~= "string" then return nil end
-    local minutes, seconds = string.match(text, "^(%d+):(%d%d)$")
-    if not minutes then return nil end
-    return tonumber(minutes) * 60 + tonumber(seconds)
-end
 
 task.spawn(function()
     while PlayerGui.Parent do
         local hud = PlayerGui:FindFirstChild("MatchAutoStartHUD")
         local holder = hud and hud:FindFirstChild("Holder")
         local label = holder and holder:FindFirstChild("Label")
-        local value = holder and holder:FindFirstChild("Value")
         local isIntermission = label and label:IsA("TextLabel")
             and label.Text == "MATCH STARTS IN"
+
         if isIntermission then
-            local remaining = value and value:IsA("TextLabel") and parseCountdown(value.Text)
             if not intermissionCycleActive then
                 intermissionCycleActive = true
                 intermissionCleared = false
             end
-            if remaining and remaining <= 5 and not intermissionCleared then
+
+            if not intermissionCleared then
                 clearSuspectTracking()
                 intermissionCleared = true
             end
@@ -1210,6 +1294,7 @@ task.spawn(function()
             intermissionCycleActive = false
             intermissionCleared = false
         end
+
         task.wait(0.35)
     end
 end)
@@ -1380,35 +1465,31 @@ function showBloodBagTimer(stand, player, startedAt)
     local billboard = Instance.new("BillboardGui")
     billboard.Name = "YifanBloodBagTimer"
     billboard.Adornee = adornee
-    billboard.Size = UDim2.fromOffset(260, 46)
-    billboard.StudsOffsetWorldSpace = boxCFrame.Position - adornee.Position
+    -- Match the game's blood timer: larger text and raised to the same
+    -- upper label position above the stand.
+    billboard.Size = UDim2.fromOffset(300, 34)
+    billboard.StudsOffsetWorldSpace = boxCFrame.Position - adornee.Position + Vector3.new(0, 2.2, 0)
     billboard.AlwaysOnTop = false
     billboard.MaxDistance = 35
     billboard.LightInfluence = 0
     billboard.Parent = stand
 
-    local nameLabel = Instance.new("TextLabel")
-    nameLabel.Name = "PlayerName"
-    nameLabel.BackgroundTransparency = 1
-    nameLabel.Size = UDim2.new(1, 0, 0, 22)
-    nameLabel.Font = Enum.Font.GothamBold
-    nameLabel.TextSize = 14
-    nameLabel.TextColor3 = (player and player.Character) and getPlayerColor(player.Character) or Color3.new(1, 1, 1)
-    nameLabel.TextStrokeColor3 = Color3.new(0, 0, 0)
-    nameLabel.TextStrokeTransparency = 0.15
-    nameLabel.Text = player and player.Name or "Someone"
-    nameLabel.Parent = billboard
+    -- Capture the drinker's suit color at collection time. The timer is
+    -- intentionally anonymous; only the elapsed-time text is displayed.
+    local drinkColor = (player and player.Character)
+        and getPlayerColor(player.Character)
+        or Color3.fromRGB(235, 230, 242)
 
     local timerLabel = Instance.new("TextLabel")
     timerLabel.Name = "ElapsedTime"
     timerLabel.BackgroundTransparency = 1
-    timerLabel.Position = UDim2.fromOffset(0, 22)
-    timerLabel.Size = UDim2.new(1, 0, 0, 20)
-    timerLabel.Font = Enum.Font.Gotham
-    timerLabel.TextSize = 12
-    timerLabel.TextColor3 = Color3.fromRGB(235, 230, 242)
+    timerLabel.Size = UDim2.new(1, 0, 1, 0)
+    timerLabel.Font = Enum.Font.GothamBold
+    timerLabel.TextSize = 18
+    timerLabel.TextColor3 = drinkColor
     timerLabel.TextStrokeColor3 = Color3.new(0, 0, 0)
     timerLabel.TextStrokeTransparency = 0.2
+    timerLabel.TextXAlignment = Enum.TextXAlignment.Center
     timerLabel.Parent = billboard
     bloodBagTimers[stand] = billboard
 
@@ -1425,7 +1506,7 @@ function showBloodBagTimer(stand, player, startedAt)
     startedAt = startedAt or os.clock()
     task.spawn(function()
         while billboard.Parent and stand:IsDescendantOf(Workspace) do
-            timerLabel.Text = formatDrankTime(os.clock() - startedAt) .. " ago"
+            timerLabel.Text = "Drunk " .. formatDrankTime(os.clock() - startedAt) .. " ago"
             task.wait(1)
         end
         if respawnConnection then respawnConnection:Disconnect(); respawnConnection = nil end
@@ -6954,7 +7035,7 @@ do
 
     local signalDot = Instance.new("Frame")
     signalDot.Name = "SignalDot"
-    signalDot.Position = UDim2.fromOffset(26, 27)
+    signalDot.Position = UDim2.fromOffset(58, 31)
     signalDot.Size = UDim2.fromOffset(4, 4)
     signalDot.BackgroundColor3 = Color3.fromRGB(132, 255, 190)
     signalDot.BackgroundTransparency = 1
