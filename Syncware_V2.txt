@@ -120,6 +120,7 @@ SOUND_ID = "rbxassetid://7383525713"
 
 enabled = {
     BloodBags = false,
+    BloodStandTimer = true,
     Ammo = false,
     Breakers = false,
     Hatches = false,
@@ -740,8 +741,8 @@ function repositionNotifications()
                 TweenInfo.new(0.3, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
                 {
                     Position = UDim2.new(
-                        1, -370,
-                        0, 35 + ((index - 1) * 116)
+                        1, -410,
+                        0, 35 + ((index - 1) * 128)
                     )
                 }
             ):Play()
@@ -800,10 +801,10 @@ function notify(player)
     -- Layered glass-style notification card.
     local frame = Instance.new("Frame")
     frame.Name = "BloodBagNotification"
-    frame.Size = UDim2.fromOffset(350, 104)
+    frame.Size = UDim2.fromOffset(390, 116)
     frame.Position = UDim2.new(1, 24, 0, 35)
-    frame.BackgroundColor3 = Color3.fromRGB(18, 20, 30)
-    frame.BackgroundTransparency = 0.12
+    frame.BackgroundColor3 = Color3.fromRGB(10, 12, 20)
+    frame.BackgroundTransparency = 0.18
     frame.BorderSizePixel = 0
     frame.ClipsDescendants = true
     frame.Parent = notificationGui
@@ -813,16 +814,17 @@ function notify(player)
     local glassGradient = Instance.new("UIGradient")
     glassGradient.Rotation = 18
     glassGradient.Color = ColorSequence.new({
-        ColorSequenceKeypoint.new(0, Color3.fromRGB(39, 42, 58)),
-        ColorSequenceKeypoint.new(0.52, Color3.fromRGB(22, 25, 38)),
-        ColorSequenceKeypoint.new(1, Color3.fromRGB(13, 15, 25))
+        ColorSequenceKeypoint.new(0, Color3.fromRGB(42, 27, 36)),
+        ColorSequenceKeypoint.new(0.22, Color3.fromRGB(24, 25, 37)),
+        ColorSequenceKeypoint.new(0.7, Color3.fromRGB(13, 16, 27)),
+        ColorSequenceKeypoint.new(1, Color3.fromRGB(8, 10, 18))
     })
     glassGradient.Parent = frame
 
     local stroke = Instance.new("UIStroke")
     stroke.Color = COLORS.BloodBags
-    stroke.Thickness = 1.35
-    stroke.Transparency = 0.12
+    stroke.Thickness = 1.6
+    stroke.Transparency = 0.08
     stroke.Parent = frame
 
     local strokeGradient = Instance.new("UIGradient")
@@ -834,28 +836,46 @@ function notify(player)
     })
     strokeGradient.Parent = stroke
 
-    -- Soft reflective sheen across the upper edge.
-    local sheen = Instance.new("Frame")
-    sheen.Name = "GlassSheen"
-    sheen.Size = UDim2.new(1, 0, 0, 2)
-    sheen.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
-    sheen.BackgroundTransparency = 0.35
-    sheen.BorderSizePixel = 0
-    sheen.Parent = frame
+    -- Inset glass layer adds depth without the distracting full-width top line.
+    local innerGlass = Instance.new("Frame")
+    innerGlass.Name = "InnerGlass"
+    innerGlass.Size = UDim2.new(1, -8, 1, -8)
+    innerGlass.Position = UDim2.fromOffset(4, 4)
+    innerGlass.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+    innerGlass.BackgroundTransparency = 0.965
+    innerGlass.BorderSizePixel = 0
+    innerGlass.ZIndex = frame.ZIndex
+    innerGlass.Parent = frame
+    Instance.new("UICorner", innerGlass).CornerRadius = UDim.new(0, 12)
+
+    local innerStroke = Instance.new("UIStroke")
+    innerStroke.Color = Color3.fromRGB(205, 211, 232)
+    innerStroke.Transparency = 0.9
+    innerStroke.Thickness = 1
+    innerStroke.Parent = innerGlass
 
     local accent = Instance.new("Frame")
     accent.Name = "AccentRail"
-    accent.Size = UDim2.new(0, 3, 1, -26)
-    accent.Position = UDim2.fromOffset(0, 13)
+    accent.Size = UDim2.new(0, 4, 1, -30)
+    accent.Position = UDim2.fromOffset(0, 15)
     accent.BackgroundColor3 = COLORS.BloodBags
     accent.BorderSizePixel = 0
     accent.Parent = frame
     Instance.new("UICorner", accent).CornerRadius = UDim.new(1, 0)
 
+    local accentGradient = Instance.new("UIGradient")
+    accentGradient.Rotation = 90
+    accentGradient.Color = ColorSequence.new({
+        ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 105, 105)),
+        ColorSequenceKeypoint.new(0.5, COLORS.BloodBags),
+        ColorSequenceKeypoint.new(1, Color3.fromRGB(105, 18, 34))
+    })
+    accentGradient.Parent = accent
+
     local icon = Instance.new("Frame")
     icon.Name = "StatusIcon"
-    icon.Size = UDim2.fromOffset(34, 34)
-    icon.Position = UDim2.fromOffset(17, 17)
+    icon.Size = UDim2.fromOffset(40, 40)
+    icon.Position = UDim2.fromOffset(18, 27)
     icon.BackgroundColor3 = COLORS.BloodBags
     icon.BackgroundTransparency = 0.84
     icon.BorderSizePixel = 0
@@ -878,8 +898,21 @@ function notify(player)
     iconText.Parent = icon
 
     local heading = Instance.new("TextLabel")
-    heading.Size = UDim2.new(1, -78, 0, 22)
-    heading.Position = UDim2.fromOffset(62, 15)
+    local eyebrow = Instance.new("TextLabel")
+    eyebrow.Name = "Eyebrow"
+    eyebrow.Size = UDim2.new(1, -150, 0, 12)
+    eyebrow.Position = UDim2.fromOffset(72, 13)
+    eyebrow.BackgroundTransparency = 1
+    eyebrow.Text = "SYNCWARE  /  LIVE DETECTION"
+    eyebrow.TextColor3 = Color3.fromRGB(133, 139, 158)
+    eyebrow.Font = Enum.Font.GothamMedium
+    eyebrow.TextSize = 8
+    eyebrow.TextXAlignment = Enum.TextXAlignment.Left
+    eyebrow.Parent = frame
+
+    local heading = Instance.new("TextLabel")
+    heading.Size = UDim2.new(1, -160, 0, 23)
+    heading.Position = UDim2.fromOffset(72, 27)
     heading.BackgroundTransparency = 1
     heading.Text = "BLOOD BAG COLLECTED"
     heading.TextColor3 = COLORS.BloodBags
@@ -889,8 +922,8 @@ function notify(player)
     heading.Parent = frame
 
     local status = Instance.new("TextLabel")
-    status.Size = UDim2.fromOffset(68, 18)
-    status.Position = UDim2.new(1, -84, 0, 17)
+    status.Size = UDim2.fromOffset(76, 20)
+    status.Position = UDim2.new(1, -94, 0, 25)
     status.BackgroundColor3 = COLORS.BloodBags
     status.BackgroundTransparency = 0.86
     status.BorderSizePixel = 0
@@ -902,16 +935,16 @@ function notify(player)
     Instance.new("UICorner", status).CornerRadius = UDim.new(1, 0)
 
     local divider = Instance.new("Frame")
-    divider.Size = UDim2.new(1, -80, 0, 1)
-    divider.Position = UDim2.fromOffset(62, 43)
+    divider.Size = UDim2.new(1, -94, 0, 1)
+    divider.Position = UDim2.fromOffset(72, 57)
     divider.BackgroundColor3 = Color3.fromRGB(150, 157, 180)
     divider.BackgroundTransparency = 0.78
     divider.BorderSizePixel = 0
     divider.Parent = frame
 
     local detail = Instance.new("TextLabel")
-    detail.Size = UDim2.new(1, -80, 0, 34)
-    detail.Position = UDim2.fromOffset(62, 53)
+    detail.Size = UDim2.new(1, -94, 0, 38)
+    detail.Position = UDim2.fromOffset(72, 65)
     detail.BackgroundTransparency = 1
     detail.RichText = true
     detail.Text = "Likely Infected: <b>" .. escapeRichText(playerName) .. "</b>"
@@ -1455,6 +1488,7 @@ function formatDrankTime(elapsed)
 end
 
 function showBloodBagTimer(stand, player, startedAt)
+    if not enabled.BloodStandTimer then return end
     if not stand or not stand:IsDescendantOf(Workspace) then return end
     local adornee = stand.PrimaryPart or stand:FindFirstChildWhichIsA("BasePart", true)
     if not adornee then return end
@@ -3553,6 +3587,14 @@ function addToggle(pageName, key, label, description, previewColor)
                     pcall(applyDefaultInspectionSetting)
                 end)
             end
+        elseif key == "BloodStandTimer" then
+            if not enabled.BloodStandTimer then
+                -- Remove active timer labels immediately when the toggle is disabled.
+                for stand, billboard in pairs(bloodBagTimers or {}) do
+                    if billboard then billboard:Destroy() end
+                    bloodBagTimers[stand] = nil
+                end
+            end
         elseif key == "BloodBags" or key == "Ammo" or key == "Breakers" then
             if enabled[key] then
                 for _, mapName in ipairs(MAP_NAMES) do
@@ -3575,6 +3617,7 @@ addToggle("Players", "PlayerESP", "Player Color ESP", "Highlights player charact
 addSection("Players", "Suspect detection", "Detection remains independent from notification settings.")
 addSection("Items", "Pickup ESP", "Toggle each existing pickup category independently.")
 addToggle("Items", "BloodBags", "Blood Bags")
+addToggle("Items", "BloodStandTimer", "Blood Stand Timer", "Shows how long ago each blood bag stand was used.")
 addToggle("Items", "Ammo", "Ammo Boxes")
 addToggle("Items", "Breakers", "Electrical Panels / Breakers")
 addToggle("Items", "Medkits", "Medkits")
@@ -3978,6 +4021,8 @@ function addChangelogEntry(dateText, heading, body, isLatest)
     description.Parent = card
     return card
 end
+
+addChangelogEntry("December 31, 2026", "Timer and Notification Updates", "+ Blood Stand Timer Toggle: Added an independent toggle under Items.\n~ Blood Stand Timer: Removed usernames and matched timer text color to the player who drank from the stand.\n~ Notifications: Redesigned blood bag pop-ups with a more detailed glass-like appearance.", true)
 
 addChangelogEntry("December 27, 2026", "UI and Skin Updates", "+ Gradient UI: Added a gradient visual throughout the entire interface.\n~ Loading / Intro: Optimized the loading and intro screens.\n+ Skin Changer: Added new skins to the Gun and Knife Skin Changer tabs.", true)
 
@@ -7035,7 +7080,8 @@ do
 
     local signalDot = Instance.new("Frame")
     signalDot.Name = "SignalDot"
-    signalDot.Position = UDim2.fromOffset(58, 31)
+    -- Place the green status indicator at the emblem's upper-left corner.
+    signalDot.Position = UDim2.fromOffset(30, 31)
     signalDot.Size = UDim2.fromOffset(4, 4)
     signalDot.BackgroundColor3 = Color3.fromRGB(132, 255, 190)
     signalDot.BackgroundTransparency = 1
