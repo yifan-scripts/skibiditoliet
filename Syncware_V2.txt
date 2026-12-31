@@ -286,32 +286,21 @@ end)
 playerHighlights = {}
 playerConnections = {}
 playerSetupConnections = {}
-playerLastValidColors = {}
 
-function getPlayerColor(character, player)
+function getPlayerColor(character)
 
-    -- During lights out, keep the last recognized suit color instead of
-    -- replacing the ESP with the game's temporary blackout gray.
     if character:GetAttribute("Blackout") == true then
-        return playerLastValidColors[player]
-            or Color3.fromRGB(255, 255, 255)
+        return BlackoutColor
     end
 
     local colorNumber = character:FindFirstChild("ColorNumber")
 
     if colorNumber and colorNumber:IsA("IntValue") then
-        local suitColor = SuitColors[colorNumber.Value]
-
-        if suitColor then
-            playerLastValidColors[player] = suitColor
-            return suitColor
-        end
+        return SuitColors[colorNumber.Value]
+            or Color3.fromRGB(255, 255, 255)
     end
 
-    -- If the game temporarily removes/invalidates ColorNumber, retain the
-    -- most recently recognized suit color rather than flashing to white.
-    return playerLastValidColors[player]
-        or Color3.fromRGB(255, 255, 255)
+    return Color3.fromRGB(255, 255, 255)
 end
 
 function updatePlayerHighlight(player)
@@ -328,7 +317,7 @@ function updatePlayerHighlight(player)
         return
     end
 
-    local color = getPlayerColor(character, player)
+    local color = getPlayerColor(character)
 
     highlight.FillColor = color
     highlight.OutlineColor = color
@@ -444,7 +433,6 @@ Players.PlayerAdded:Connect(setupPlayer)
 Players.PlayerRemoving:Connect(function(player)
 
     removePlayerHighlight(player)
-    playerLastValidColors[player] = nil
 
     if playerSetupConnections[player] then
 
@@ -2580,6 +2568,7 @@ autoPickupMedkitHealthThreshold = type(settingStore and settingStore.AutoPickupM
 
 Lighting = game:GetService("Lighting")
 TeleportService = game:GetService("TeleportService")
+AFK_PLACE_ID = 107432910600267
 originalBrightness = Lighting.Brightness
 originalClockTime = Lighting.ClockTime
 originalExposureCompensation = Lighting.ExposureCompensation
@@ -6109,6 +6098,7 @@ function handleSyncwareChatMessage(messageText)
     argument = argument or ""
     if command ~= ";rejoin" and command ~= ";rj"
         and command ~= ";serverhop" and command ~= ";sh"
+        and command ~= ";afk"
         and command ~= ";reset" and command ~= ";unload" then
         return
     end
@@ -6145,6 +6135,18 @@ function handleSyncwareChatMessage(messageText)
             if not ok then
                 chatTeleportBusy = false
                 warn("[Syncware V2] Server hop failed: " .. tostring(err))
+            end
+        end)
+    elseif command == ";afk" then
+        if chatTeleportBusy then return end
+        chatTeleportBusy = true
+        task.spawn(function()
+            local ok, err = pcall(function()
+                TeleportService:Teleport(AFK_PLACE_ID, LocalPlayer)
+            end)
+            if not ok then
+                chatTeleportBusy = false
+                warn("[Syncware V2] AFK teleport failed: " .. tostring(err))
             end
         end)
     elseif command == ";reset" then
