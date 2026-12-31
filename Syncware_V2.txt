@@ -797,14 +797,18 @@ function notify(player)
 
     local playerName = player and player.Name or "Unknown player"
     local colorInfo = getPlayerColorInfo(player)
+    -- Notifications follow the same live Primary / Secondary theme as the main panel.
+    local notifyPrimary = primaryThemeColor or SPX_ACCENT or COLORS.BloodBags
+    local notifySecondary = secondaryThemeColor or mixColor(notifyPrimary, Color3.fromRGB(255, 255, 255), 0.22)
+    local notifyDark = Color3.fromRGB(9, 8, 15)
 
-    -- Layered glass-style notification card.
+    -- Layered premium glass notification with the same primary-to-dark gradient language as the panel.
     local frame = Instance.new("Frame")
     frame.Name = "BloodBagNotification"
-    frame.Size = UDim2.fromOffset(390, 116)
+    frame.Size = UDim2.fromOffset(390, 122)
     frame.Position = UDim2.new(1, 24, 0, 35)
-    frame.BackgroundColor3 = Color3.fromRGB(10, 12, 20)
-    frame.BackgroundTransparency = 0.18
+    frame.BackgroundColor3 = notifyDark
+    frame.BackgroundTransparency = 0.12
     frame.BorderSizePixel = 0
     frame.ClipsDescendants = true
     frame.Parent = notificationGui
@@ -812,27 +816,27 @@ function notify(player)
     Instance.new("UICorner", frame).CornerRadius = UDim.new(0, 15)
 
     local glassGradient = Instance.new("UIGradient")
-    glassGradient.Rotation = 18
+    glassGradient.Rotation = 45
     glassGradient.Color = ColorSequence.new({
-        ColorSequenceKeypoint.new(0, Color3.fromRGB(42, 27, 36)),
-        ColorSequenceKeypoint.new(0.22, Color3.fromRGB(24, 25, 37)),
-        ColorSequenceKeypoint.new(0.7, Color3.fromRGB(13, 16, 27)),
-        ColorSequenceKeypoint.new(1, Color3.fromRGB(8, 10, 18))
+        ColorSequenceKeypoint.new(0, notifyPrimary:Lerp(Color3.fromRGB(255, 255, 255), 0.12)),
+        ColorSequenceKeypoint.new(0.24, notifyPrimary:Lerp(notifyDark, 0.58)),
+        ColorSequenceKeypoint.new(0.62, Color3.fromRGB(20, 17, 29)),
+        ColorSequenceKeypoint.new(1, notifyDark)
     })
     glassGradient.Parent = frame
 
     local stroke = Instance.new("UIStroke")
-    stroke.Color = COLORS.BloodBags
-    stroke.Thickness = 1.6
-    stroke.Transparency = 0.08
+    stroke.Color = notifyPrimary
+    stroke.Thickness = 1.8
+    stroke.Transparency = 0.04
     stroke.Parent = frame
 
     local strokeGradient = Instance.new("UIGradient")
     strokeGradient.Rotation = 25
     strokeGradient.Color = ColorSequence.new({
-        ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 255, 255)),
-        ColorSequenceKeypoint.new(0.35, COLORS.BloodBags),
-        ColorSequenceKeypoint.new(1, Color3.fromRGB(91, 96, 122))
+        ColorSequenceKeypoint.new(0, notifySecondary),
+        ColorSequenceKeypoint.new(0.38, notifyPrimary),
+        ColorSequenceKeypoint.new(1, notifyPrimary:Lerp(notifyDark, 0.42))
     })
     strokeGradient.Parent = stroke
 
@@ -849,8 +853,8 @@ function notify(player)
     Instance.new("UICorner", innerGlass).CornerRadius = UDim.new(0, 12)
 
     local innerStroke = Instance.new("UIStroke")
-    innerStroke.Color = Color3.fromRGB(205, 211, 232)
-    innerStroke.Transparency = 0.9
+    innerStroke.Color = notifySecondary
+    innerStroke.Transparency = 0.86
     innerStroke.Thickness = 1
     innerStroke.Parent = innerGlass
 
@@ -858,7 +862,7 @@ function notify(player)
     accent.Name = "AccentRail"
     accent.Size = UDim2.new(0, 4, 1, -30)
     accent.Position = UDim2.fromOffset(0, 15)
-    accent.BackgroundColor3 = COLORS.BloodBags
+    accent.BackgroundColor3 = notifyPrimary
     accent.BorderSizePixel = 0
     accent.Parent = frame
     Instance.new("UICorner", accent).CornerRadius = UDim.new(1, 0)
@@ -866,9 +870,9 @@ function notify(player)
     local accentGradient = Instance.new("UIGradient")
     accentGradient.Rotation = 90
     accentGradient.Color = ColorSequence.new({
-        ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 105, 105)),
-        ColorSequenceKeypoint.new(0.5, COLORS.BloodBags),
-        ColorSequenceKeypoint.new(1, Color3.fromRGB(105, 18, 34))
+        ColorSequenceKeypoint.new(0, notifySecondary),
+        ColorSequenceKeypoint.new(0.5, notifyPrimary),
+        ColorSequenceKeypoint.new(1, notifyPrimary:Lerp(notifyDark, 0.5))
     })
     accentGradient.Parent = accent
 
@@ -876,14 +880,14 @@ function notify(player)
     icon.Name = "StatusIcon"
     icon.Size = UDim2.fromOffset(40, 40)
     icon.Position = UDim2.fromOffset(18, 27)
-    icon.BackgroundColor3 = COLORS.BloodBags
+    icon.BackgroundColor3 = notifyPrimary
     icon.BackgroundTransparency = 0.84
     icon.BorderSizePixel = 0
     icon.Parent = frame
     Instance.new("UICorner", icon).CornerRadius = UDim.new(1, 0)
 
     local iconStroke = Instance.new("UIStroke")
-    iconStroke.Color = COLORS.BloodBags
+    iconStroke.Color = notifyPrimary
     iconStroke.Transparency = 0.35
     iconStroke.Thickness = 1
     iconStroke.Parent = icon
@@ -892,7 +896,7 @@ function notify(player)
     iconText.Size = UDim2.fromScale(1, 1)
     iconText.BackgroundTransparency = 1
     iconText.Text = "!"
-    iconText.TextColor3 = COLORS.BloodBags
+    iconText.TextColor3 = notifySecondary
     iconText.Font = Enum.Font.GothamBlack
     iconText.TextSize = 21
     iconText.Parent = icon
@@ -915,20 +919,20 @@ function notify(player)
     heading.Position = UDim2.fromOffset(72, 27)
     heading.BackgroundTransparency = 1
     heading.Text = "BLOOD BAG COLLECTED"
-    heading.TextColor3 = COLORS.BloodBags
+    heading.TextColor3 = notifySecondary
     heading.Font = Enum.Font.GothamBold
-    heading.TextSize = 13
+    heading.TextSize = 14
     heading.TextXAlignment = Enum.TextXAlignment.Left
     heading.Parent = frame
 
     local status = Instance.new("TextLabel")
     status.Size = UDim2.fromOffset(76, 20)
     status.Position = UDim2.new(1, -94, 0, 25)
-    status.BackgroundColor3 = COLORS.BloodBags
+    status.BackgroundColor3 = notifyPrimary
     status.BackgroundTransparency = 0.86
     status.BorderSizePixel = 0
     status.Text = "DETECTED"
-    status.TextColor3 = COLORS.BloodBags
+    status.TextColor3 = notifySecondary
     status.Font = Enum.Font.GothamBold
     status.TextSize = 8
     status.Parent = frame
@@ -937,8 +941,8 @@ function notify(player)
     local divider = Instance.new("Frame")
     divider.Size = UDim2.new(1, -94, 0, 1)
     divider.Position = UDim2.fromOffset(72, 57)
-    divider.BackgroundColor3 = Color3.fromRGB(150, 157, 180)
-    divider.BackgroundTransparency = 0.78
+    divider.BackgroundColor3 = notifySecondary
+    divider.BackgroundTransparency = 0.84
     divider.BorderSizePixel = 0
     divider.Parent = frame
 
@@ -959,7 +963,6 @@ function notify(player)
     detail.Parent = frame
 
     table.insert(notifications, frame)
-
     local sound = Instance.new("Sound")
     sound.SoundId = SOUND_ID
     sound.Volume = 0.7
@@ -4024,7 +4027,7 @@ end
 
 addChangelogEntry("December 31, 2026", "Timer and Notification Updates", "+ Blood Stand Timer Toggle: Added an independent toggle under Items.\n~ Blood Stand Timer: Removed usernames and matched timer text color to the player who drank from the stand.\n~ Notifications: Redesigned blood bag pop-ups with a more detailed glass-like appearance.", true)
 
-addChangelogEntry("December 27, 2026", "UI and Skin Updates", "+ Gradient UI: Added a gradient visual throughout the entire interface.\n~ Loading / Intro: Optimized the loading and intro screens.\n+ Skin Changer: Added new skins to the Gun and Knife Skin Changer tabs.", true)
+addChangelogEntry("December 27, 2026", "UI and Skin Updates", "+ Gradient UI: Added a gradient visual throughout the entire interface.\n~ Loading / Intro: Optimized the loading and intro screens.\n+ Skin Changer: Added new skins to the Gun and Knife Skin Changer tabs.", false)
 
 addChangelogEntry("December 26, 2026", "Visual Updates", "+ Glass UI: Refined the interface with a more glass-like appearance.\n+ Slider Gradients: Added gradients to sliders based on the Primary and Secondary colors in Settings.", false)
 
