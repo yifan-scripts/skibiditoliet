@@ -286,21 +286,32 @@ end)
 playerHighlights = {}
 playerConnections = {}
 playerSetupConnections = {}
+playerLastValidColors = {}
 
-function getPlayerColor(character)
+function getPlayerColor(character, player)
 
+    -- During lights out, keep the last recognized suit color instead of
+    -- replacing the ESP with the game's temporary blackout gray.
     if character:GetAttribute("Blackout") == true then
-        return BlackoutColor
+        return playerLastValidColors[player]
+            or Color3.fromRGB(255, 255, 255)
     end
 
     local colorNumber = character:FindFirstChild("ColorNumber")
 
     if colorNumber and colorNumber:IsA("IntValue") then
-        return SuitColors[colorNumber.Value]
-            or Color3.fromRGB(255, 255, 255)
+        local suitColor = SuitColors[colorNumber.Value]
+
+        if suitColor then
+            playerLastValidColors[player] = suitColor
+            return suitColor
+        end
     end
 
-    return Color3.fromRGB(255, 255, 255)
+    -- If the game temporarily removes/invalidates ColorNumber, retain the
+    -- most recently recognized suit color rather than flashing to white.
+    return playerLastValidColors[player]
+        or Color3.fromRGB(255, 255, 255)
 end
 
 function updatePlayerHighlight(player)
@@ -317,7 +328,7 @@ function updatePlayerHighlight(player)
         return
     end
 
-    local color = getPlayerColor(character)
+    local color = getPlayerColor(character, player)
 
     highlight.FillColor = color
     highlight.OutlineColor = color
@@ -433,6 +444,7 @@ Players.PlayerAdded:Connect(setupPlayer)
 Players.PlayerRemoving:Connect(function(player)
 
     removePlayerHighlight(player)
+    playerLastValidColors[player] = nil
 
     if playerSetupConnections[player] then
 
@@ -742,7 +754,7 @@ function repositionNotifications()
                 {
                     Position = UDim2.new(
                         1, -410,
-                        0, 35 + ((index - 1) * 128)
+                        0, 35 + ((index - 1) * 142)
                     )
                 }
             ):Play()
@@ -805,7 +817,7 @@ function notify(player)
     -- Layered premium glass notification with the same primary-to-dark gradient language as the panel.
     local frame = Instance.new("Frame")
     frame.Name = "BloodBagNotification"
-    frame.Size = UDim2.fromOffset(390, 122)
+    frame.Size = UDim2.fromOffset(390, 136)
     frame.Position = UDim2.new(1, 24, 0, 35)
     frame.BackgroundColor3 = notifyDark
     frame.BackgroundTransparency = 0.12
@@ -895,7 +907,7 @@ function notify(player)
     local iconText = Instance.new("TextLabel")
     iconText.Size = UDim2.fromScale(1, 1)
     iconText.BackgroundTransparency = 1
-    iconText.Text = "!"
+    iconText.Text = "✓"
     iconText.TextColor3 = notifySecondary
     iconText.Font = Enum.Font.GothamBlack
     iconText.TextSize = 21
@@ -918,7 +930,7 @@ function notify(player)
     heading.Size = UDim2.new(1, -160, 0, 23)
     heading.Position = UDim2.fromOffset(72, 27)
     heading.BackgroundTransparency = 1
-    heading.Text = "BLOOD BAG COLLECTED"
+    heading.Text = "BLOOD BAG DETECTED"
     heading.TextColor3 = notifySecondary
     heading.Font = Enum.Font.GothamBold
     heading.TextSize = 14
@@ -940,7 +952,7 @@ function notify(player)
 
     local divider = Instance.new("Frame")
     divider.Size = UDim2.new(1, -94, 0, 1)
-    divider.Position = UDim2.fromOffset(72, 57)
+    divider.Position = UDim2.fromOffset(72, 56)
     divider.BackgroundColor3 = notifySecondary
     divider.BackgroundTransparency = 0.84
     divider.BorderSizePixel = 0
@@ -948,19 +960,31 @@ function notify(player)
 
     local detail = Instance.new("TextLabel")
     detail.Size = UDim2.new(1, -94, 0, 38)
-    detail.Position = UDim2.fromOffset(72, 65)
+    detail.Position = UDim2.fromOffset(72, 62)
     detail.BackgroundTransparency = 1
     detail.RichText = true
-    detail.Text = "Likely Infected: <b>" .. escapeRichText(playerName) .. "</b>"
+    detail.Text = "Player detected: <b>" .. escapeRichText(playerName) .. "</b>"
         .. "  <font color=\"" .. colorInfo.hex .. "\">• "
-        .. string.upper(colorInfo.name) .. "</font>"
+        .. string.upper(colorInfo.name) .. "</font>\nBlood stand collection confirmed"
     detail.TextColor3 = Color3.fromRGB(218, 221, 232)
     detail.Font = Enum.Font.Gotham
-    detail.TextSize = 12
+    detail.TextSize = 11
     detail.TextXAlignment = Enum.TextXAlignment.Left
     detail.TextYAlignment = Enum.TextYAlignment.Center
     detail.TextTruncate = Enum.TextTruncate.AtEnd
     detail.Parent = frame
+
+    local footer = Instance.new("TextLabel")
+    footer.Name = "NotificationFooter"
+    footer.Size = UDim2.new(1, -94, 0, 10)
+    footer.Position = UDim2.fromOffset(72, 116)
+    footer.BackgroundTransparency = 1
+    footer.Text = "SYNCWARE  •  NOTIFICATION                                      SYSTEM ONLINE"
+    footer.TextColor3 = Color3.fromRGB(133, 139, 158)
+    footer.Font = Enum.Font.GothamMedium
+    footer.TextSize = 7
+    footer.TextXAlignment = Enum.TextXAlignment.Left
+    footer.Parent = frame
 
     table.insert(notifications, frame)
     local sound = Instance.new("Sound")
