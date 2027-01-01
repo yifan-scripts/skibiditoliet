@@ -289,9 +289,8 @@ playerSetupConnections = {}
 
 function getPlayerColor(character)
 
-    if character:GetAttribute("Blackout") == true then
-        return BlackoutColor
-    end
+    -- Keep the player's suit color during blackouts.
+    -- The Blackout attribute must not override ESP colors.
 
     local colorNumber = character:FindFirstChild("ColorNumber")
 
